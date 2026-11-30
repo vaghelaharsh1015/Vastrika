@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Vastrika — Project PPT Presentation</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#111;overflow:hidden;height:100vh;width:100vw}
+
+/* ── Slide Container ── */
+.slideshow{width:100vw;height:100vh;position:relative}
+.slide{
+  position:absolute;inset:0;
+  display:none;flex-direction:column;justify-content:center;align-items:center;
+  padding:60px;text-align:center;
+  animation:fadeIn 0.4s ease;
+}
+.slide.active{display:flex}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Nav Controls ── */
+.controls{
+  position:fixed;bottom:28px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:16px;z-index:100;
+  background:rgba(0,0,0,0.6);backdrop-filter:blur(10px);
+  padding:10px 20px;border-radius:40px;border:1px solid rgba(255,255,255,0.1);
+}
+.btn{
+  background:rgba(197,160,89,0.2);border:1px solid rgba(197,160,89,0.4);
+  color:#C5A059;padding:8px 20px;border-radius:20px;cursor:pointer;
+  font-size:13px;font-weight:600;transition:all 0.2s;font-family:'Inter',sans-serif;
+}
+.btn:hover{background:#C5A059;color:#000}
+.btn:disabled{opacity:0.3;cursor:not-allowed}
+.slide-counter{color:#B3A898;font-size:13px;min-width:60px;text-align:center}
+
+/* ── Keyboard hint ── */
+.hint{
+  position:fixed;top:16px;right:16px;
+  color:rgba(255,255,255,0.3);font-size:11px;
+  background:rgba(0,0,0,0.4);padding:6px 12px;border-radius:20px;
+}
+
+/* ── Slide Number ── */
+.slide-label{
+  position:fixed;top:16px;left:16px;
+  font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;
+  color:rgba(197,160,89,0.5);
+}
+
+/* ══════════════════════════════════════════════
+   SLIDE 1 — Title
+══════════════════════════════════════════════ */
+.s1{background:linear-gradient(135deg,#0D0906 0%,#1A0E05 40%,#0D0906 100%)}
+.s1 .crown{font-size:72px;margin-bottom:20px;filter:drop-shadow(0 0 30px rgba(197,160,89,0.5))}
+.s1 h1{font-size:72px;font-weight:900;color:#C5A059;letter-spacing:-3px;line-height:1}
+.s1 .sub{font-size:16px;color:#B3A898;letter-spacing:4px;text-transform:uppercase;margin-top:12px}
+.s1 .doc{font-size:22px;color:#F9F6F0;margin-top:24px;font-weight:500}
+.s1 .meta{margin-top:40px;display:flex;gap:32px;justify-content:center}
+.s1 .meta-item{text-align:center}
+.s1 .meta-item .val{font-size:28px;font-weight:800;color:#C5A059}
+.s1 .meta-item .lbl{font-size:11px;color:#7A6B5A;text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+.s1 .line{width:80px;height:2px;background:linear-gradient(90deg,transparent,#C5A059,transparent);margin:32px auto}
+
+/* ══════════════════════════════════════════════
+   SLIDE 2 — Tech Stack
+══════════════════════════════════════════════ */
+.s2{background:linear-gradient(135deg,#060D1F 0%,#0A1428 100%)}
+.slide-title{font-size:13px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#C5A059;margin-bottom:12px}
+.slide-heading{font-size:44px;font-weight:900;color:#F9F6F0;letter-spacing:-1px;margin-bottom:40px}
+.tech-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;width:100%;max-width:800px}
+.tech-card{
+  background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);
+  border-radius:16px;padding:24px;text-align:left;
+}
+.tech-card .tc-icon{font-size:32px;margin-bottom:12px}
+.tech-card h3{font-size:16px;font-weight:700;margin-bottom:12px}
+.tech-card ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+.tech-card li{font-size:13px;color:#B3A898;display:flex;align-items:center;gap:8px}
+.tech-card li::before{content:"▸";color:#C5A059}
+
+/* ══════════════════════════════════════════════
+   SLIDE 3 — Two Roles
+══════════════════════════════════════════════ */
+.s3{background:linear-gradient(135deg,#080808 0%,#131313 100%)}
+.roles-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;width:100%;max-width:900px;margin-top:8px}
+.role-card{border-radius:20px;padding:32px;text-align:left;border:2px solid}
+.role-card.admin{background:linear-gradient(135deg,#1C1000,#2A1A00);border-color:#C5A059}
+.role-card.user{background:linear-gradient(135deg,#001025,#001C3D);border-color:#3B82F6}
+.role-card .badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 14px;border-radius:20px;font-size:12px;font-weight:800;
+  letter-spacing:1px;text-transform:uppercase;margin-bottom:16px;
+}
+.role-card.admin .badge{background:#C5A059;color:#000}
+.role-card.user .badge{background:#3B82F6;color:#fff}
+.role-card h3{font-size:20px;font-weight:800;color:#F9F6F0;margin-bottom:16px}
+.role-card ul{list-style:none;display:flex;flex-direction:column;gap:8px}
+.role-card li{font-size:13px;color:#B3A898;display:flex;align-items:flex-start;gap:10px}
+.role-card li .ic{flex-shrink:0;margin-top:1px}
+
+/* ══════════════════════════════════════════════
+   SLIDE 4 — Login Credentials
+══════════════════════════════════════════════ */
+.s4{background:linear-gradient(135deg,#0D0906,#1A120B)}
+.creds-wrap{display:grid;grid-template-columns:1fr 1fr;gap:24px;width:100%;max-width:800px;margin-top:8px}
+.cred-card{background:#0A0603;border-radius:16px;padding:28px;text-align:left;border:1px solid}
+.cred-card.admin{border-color:#C5A059}
+.cred-card.user{border-color:#3B82F6}
+.cred-card .ct{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;margin-bottom:16px}
+.cred-card.admin .ct{color:#C5A059}
+.cred-card.user .ct{color:#3B82F6}
+.cred-row{display:flex;gap:12px;margin-bottom:10px;align-items:center}
+.cred-lbl{font-size:12px;color:#5A4A3A;min-width:80px;font-weight:600}
+.cred-val{font-size:14px;font-family:'Courier New',monospace;font-weight:700;color:#F9F6F0;background:rgba(255,255,255,0.05);padding:4px 10px;border-radius:6px}
+.cred-access{margin-top:16px;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:600}
+.cred-card.admin .cred-access{background:rgba(197,160,89,0.1);color:#C5A059}
+.cred-card.user .cred-access{background:rgba(239,68,68,0.1);color:#EF4444}
+.url-box{margin-top:32px;background:rgba(197,160,89,0.1);border:1px solid rgba(197,160,89,0.3);border-radius:10px;padding:12px 24px;font-size:14px;color:#C5A059;font-family:'Courier New',monospace}
+
+/* ══════════════════════════════════════════════
+   SLIDE 5 — User Flow
+══════════════════════════════════════════════ */
+.s5{background:linear-gradient(135deg,#001025,#000A1A)}
+.flow-steps{display:flex;flex-direction:column;gap:12px;width:100%;max-width:800px;margin-top:8px}
+.flow-step{
+  display:flex;align-items:center;gap:16px;
+  background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);
+  border-radius:12px;padding:14px 20px;text-align:left;
+}
+.flow-step .num{
+  width:36px;height:36px;border-radius:50%;background:#3B82F6;
+  color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.flow-step .txt h4{font-size:14px;font-weight:700;color:#F9F6F0;margin-bottom:2px}
+.flow-step .txt p{font-size:12px;color:#7A8A9A}
+.flow-step code{font-size:11px;background:rgba(59,130,246,0.2);color:#60A5FA;padding:1px 6px;border-radius:4px;font-family:'Courier New',monospace}
+
+/* ══════════════════════════════════════════════
+   SLIDE 6 — Admin Flow
+══════════════════════════════════════════════ */
+.s6{background:linear-gradient(135deg,#0D0906,#1A0E05)}
+.admin-steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:900px;margin-top:8px}
+.admin-step{
+  display:flex;align-items:flex-start;gap:14px;
+  background:rgba(197,160,89,0.05);border:1px solid rgba(197,160,89,0.15);
+  border-radius:12px;padding:16px;text-align:left;
+}
+.admin-step .num{
+  width:34px;height:34px;border-radius:50%;background:#C5A059;
+  color:#000;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.admin-step h4{font-size:13px;font-weight:700;color:#F9F6F0;margin-bottom:4px}
+.admin-step p{font-size:12px;color:#7A6B5A;line-height:1.5}
+
+/* ══════════════════════════════════════════════
+   SLIDE 7 — Security
+══════════════════════════════════════════════ */
+.s7{background:linear-gradient(135deg,#0A0010,#120020)}
+.sec-layers{display:flex;flex-direction:column;gap:16px;width:100%;max-width:750px;margin-top:8px}
+.sec-layer{
+  display:flex;align-items:center;gap:20px;
+  border-radius:14px;padding:20px 24px;text-align:left;
+}
+.sec-layer.l1{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3)}
+.sec-layer.l2{background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3)}
+.sec-layer.l3{background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3)}
+.sec-layer .layer-num{font-size:36px;font-weight:900;min-width:48px;text-align:center}
+.sec-layer.l1 .layer-num{color:#EF4444}
+.sec-layer.l2 .layer-num{color:#F59E0B}
+.sec-layer.l3 .layer-num{color:#10B981}
+.sec-layer h4{font-size:16px;font-weight:700;color:#F9F6F0;margin-bottom:6px}
+.sec-layer p{font-size:13px;color:#B3A898;line-height:1.5}
+.sec-layer code{font-size:12px;background:rgba(255,255,255,0.1);padding:1px 6px;border-radius:4px;color:#E5E7EB;font-family:'Courier New',monospace}
+
+/* ══════════════════════════════════════════════
+   SLIDE 8 — API Routes
+══════════════════════════════════════════════ */
+.s8{background:linear-gradient(135deg,#060D1F,#080808)}
+.api-table{width:100%;max-width:850px;border-collapse:collapse;margin-top:8px;font-size:13px}
+.api-table th{background:rgba(197,160,89,0.15);color:#C5A059;padding:10px 14px;text-align:left;font-size:11px;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid rgba(197,160,89,0.3)}
+.api-table td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.05);color:#B3A898}
+.api-table tr:hover td{background:rgba(255,255,255,0.03)}
+.method{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:800}
+.method.get{background:#DCFCE720;color:#4ADE80}
+.method.post{background:#DBEAFE20;color:#60A5FA}
+.method.put{background:#FEF3C720;color:#FCD34D}
+.lock{color:#A78BFA;font-size:11px}
+
+/* ══════════════════════════════════════════════
+   SLIDE 9 — Pages List
+══════════════════════════════════════════════ */
+.s9{background:linear-gradient(135deg,#0D0906,#080808)}
+.pages-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;width:100%;max-width:900px;margin-top:8px}
+.page-card{
+  background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);
+  border-radius:14px;padding:18px;text-align:left;
+}
+.page-card.admin-page{background:rgba(197,160,89,0.08);border-color:rgba(197,160,89,0.3)}
+.page-card .emoji{font-size:24px;margin-bottom:8px}
+.page-card h4{font-size:13px;font-weight:700;color:#F9F6F0;margin-bottom:4px}
+.page-card .url{font-size:11px;color:#C5A059;font-family:'Courier New',monospace;margin-bottom:8px}
+.page-card .who{font-size:11px;color:#7A6B5A;font-weight:600}
+.page-card.admin-page .who{color:#C5A059}
+
+/* ══════════════════════════════════════════════
+   SLIDE 10 — How to Run
+══════════════════════════════════════════════ */
+.s10{background:linear-gradient(135deg,#001A0A,#001005)}
+.run-cards{display:grid;grid-template-columns:1fr 1fr;gap:20px;width:100%;max-width:850px;margin-top:8px}
+.run-card{background:#001A08;border:1px solid rgba(16,185,129,0.3);border-radius:16px;padding:24px;text-align:left}
+.run-card h3{font-size:14px;font-weight:700;color:#10B981;margin-bottom:12px;text-transform:uppercase;letter-spacing:1px}
+.run-card pre{font-size:13px;color:#A7F3D0;line-height:1.8;font-family:'Courier New',monospace}
+.run-card .comment{color:#4A7A5A;font-size:12px}
+.run-step{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.run-step .rn{color:#10B981;font-weight:800;font-size:14px;flex-shrink:0;margin-top:1px}
+.run-step p{font-size:13px;color:#B3A898}
+.run-step code{font-size:12px;background:rgba(16,185,129,0.1);color:#34D399;padding:2px 8px;border-radius:4px;font-family:'Courier New',monospace}
+
+/* ══════════════════════════════════════════════
+   SLIDE 11 — Thank You
+══════════════════════════════════════════════ */
+.s11{background:linear-gradient(135deg,#0D0906 0%,#1A0E05 50%,#0D0906 100%)}
+.s11 .crown{font-size:80px;margin-bottom:20px;filter:drop-shadow(0 0 40px rgba(197,160,89,0.6))}
+.s11 h1{font-size:64px;font-weight:900;color:#C5A059;letter-spacing:-2px}
+.s11 .tagline{font-size:20px;color:#B3A898;margin-top:12px;font-style:italic}
+.s11 .line{width:100px;height:2px;background:linear-gradient(90deg,transparent,#C5A059,transparent);margin:28px auto}
+.s11 .summary{display:flex;gap:40px;justify-content:center;margin-top:8px}
+.s11 .sum-item .val{font-size:36px;font-weight:900;color:#C5A059}
+.s11 .sum-item .lbl{font-size:12px;color:#5A4A3A;text-transform:uppercase;letter-spacing:2px;margin-top:4px}
+.s11 .dev{margin-top:36px;font-size:14px;color:#5A4A3A}
+.s11 .dev strong{color:#C5A059}
+
+/* Progress bar at top */
+.progress-bar{
+  position:fixed;top:0;left:0;height:3px;background:#C5A059;
+  transition:width 0.3s ease;z-index:200;
+  box-shadow:0 0 10px rgba(197,160,89,0.5);
+}
+</style>
+</head>
+<body>
+
+<!-- Progress Bar -->
+<div class="progress-bar" id="progress"></div>
+<div class="slide-label" id="slideLabel">VASTRIKA • 1 / 11</div>
+<div class="hint">← → Arrow Keys | Space to Next</div>
+
+<!-- ════════════════════════════════════════════
+     SLIDE 1 — TITLE
+════════════════════════════════════════════ -->
+<div class="slideshow">
+
+  <div class="slide s1 active" id="slide-1">
+    <div class="crown">👑</div>
+    <h1>VASTRIKA</h1>
+    <div class="sub">Luxury Ethnic Wear E-Commerce</div>
+    <div class="line"></div>
+    <div class="doc">Admin & User Panel — Project Presentation</div>
+    <div class="meta">
+      <div class="meta-item"><div class="val">8</div><div class="lbl">Pages</div></div>
+      <div class="meta-item"><div class="val">5</div><div class="lbl">API Groups</div></div>
+      <div class="meta-item"><div class="val">2</div><div class="lbl">Roles</div></div>
+      <div class="meta-item"><div class="val">12</div><div class="lbl">Products</div></div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 2 — TECH STACK
+  ════════════════════════════════════════════ -->
+  <div class="slide s2" id="slide-2">
+    <div class="slide-title">Section 1</div>
+    <div class="slide-heading">Tech Stack 🛠️</div>
+    <div class="tech-grid">
+      <div class="tech-card" style="border-color:rgba(59,130,246,0.3)">
+        <div class="tc-icon">⚛️</div>
+        <h3 style="color:#60A5FA">Frontend</h3>
+        <ul>
+          <li>React 18 + Vite</li>
+          <li>React Router DOM v6</li>
+          <li>Context API (Auth + Cart)</li>
+          <li>Lucide React Icons</li>
+        </ul>
+      </div>
+      <div class="tech-card" style="border-color:rgba(16,185,129,0.3)">
+        <div class="tc-icon">🟢</div>
+        <h3 style="color:#34D399">Backend</h3>
+        <ul>
+          <li>Node.js + Express.js</li>
+          <li>MongoDB Atlas + Mongoose</li>
+          <li>JWT Authentication</li>
+          <li>bcryptjs Password Hashing</li>
+        </ul>
+      </div>
+      <div class="tech-card" style="border-color:rgba(197,160,89,0.3)">
+        <div class="tc-icon">🗄️</div>
+        <h3 style="color:#C5A059">Database Models</h3>
+        <ul>
+          <li>User (role: user / admin)</li>
+          <li>Product (12 Luxury Items)</li>
+          <li>Order (Status tracking)</li>
+          <li>Contact (Inquiry form)</li>
+        </ul>
+      </div>
+      <div class="tech-card" style="border-color:rgba(139,92,246,0.3)">
+        <div class="tc-icon">🚀</div>
+        <h3 style="color:#A78BFA">Deployment</h3>
+        <ul>
+          <li>Vercel (Frontend + API)</li>
+          <li>MongoDB Atlas (Cloud DB)</li>
+          <li>vercel.json config ready</li>
+          <li>Serverless API folder</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 3 — TWO ROLES
+  ════════════════════════════════════════════ -->
+  <div class="slide s3" id="slide-3">
+    <div class="slide-title">Section 2</div>
+    <div class="slide-heading">User Roles 👥</div>
+    <div class="roles-grid">
+      <div class="role-card admin">
+        <div class="badge">🛡️ Admin</div>
+        <h3>Administrator</h3>
+        <ul>
+          <li><span class="ic">✅</span> Full Dashboard Access</li>
+          <li><span class="ic">✅</span> Revenue & Stats dekho</li>
+          <li><span class="ic">✅</span> All Orders monitor karo</li>
+          <li><span class="ic">✅</span> Contact Inquiries manage</li>
+          <li><span class="ic">✅</span> Product & Category stats</li>
+          <li><span class="ic">✅</span> Order Status charts</li>
+          <li><span class="ic">✅</span> <code>/admin</code> route access</li>
+          <li><span class="ic">✅</span> Navbar ma ShieldCheck badge</li>
+        </ul>
+      </div>
+      <div class="role-card user">
+        <div class="badge">👤 User</div>
+        <h3>Customer</h3>
+        <ul>
+          <li><span class="ic">✅</span> Browse Products & Shop</li>
+          <li><span class="ic">✅</span> Search & Filter Products</li>
+          <li><span class="ic">✅</span> Add to Cart & Wishlist</li>
+          <li><span class="ic">✅</span> Checkout & Place Orders</li>
+          <li><span class="ic">✅</span> My Orders dekho</li>
+          <li><span class="ic">✅</span> Contact form submit</li>
+          <li><span class="ic">🚫</span> <code>/admin</code> — Access Denied</li>
+          <li><span class="ic">🚫</span> Dashboard data — Nahi dekhai</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 4 — LOGIN CREDENTIALS
+  ════════════════════════════════════════════ -->
+  <div class="slide s4" id="slide-4">
+    <div class="slide-title">Section 3</div>
+    <div class="slide-heading">Login Credentials 🔑</div>
+    <div class="creds-wrap">
+      <div class="cred-card admin">
+        <div class="ct">🛡️ Admin Account</div>
+        <div class="cred-row"><span class="cred-lbl">Email</span><span class="cred-val">admin@vastrika.com</span></div>
+        <div class="cred-row"><span class="cred-lbl">Password</span><span class="cred-val">Admin@123</span></div>
+        <div class="cred-row"><span class="cred-lbl">Role</span><span class="cred-val" style="color:#C5A059">admin</span></div>
+        <div class="cred-access">✅ Full Access — Dashboard + All Pages</div>
+      </div>
+      <div class="cred-card user">
+        <div class="ct">👤 Test User Account</div>
+        <div class="cred-row"><span class="cred-lbl">Email</span><span class="cred-val">user@vastrika.com</span></div>
+        <div class="cred-row"><span class="cred-lbl">Password</span><span class="cred-val">User@123</span></div>
+        <div class="cred-row"><span class="cred-lbl">Role</span><span class="cred-val" style="color:#3B82F6">user</span></div>
+        <div class="cred-access">🚫 No Admin Access — Customer Only</div>
+      </div>
+    </div>
+    <div class="url-box">🌐 http://localhost:5173 &nbsp;|&nbsp; API: http://localhost:5000</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 5 — USER FLOW
+  ════════════════════════════════════════════ -->
+  <div class="slide s5" id="slide-5">
+    <div class="slide-title">Section 4</div>
+    <div class="slide-heading" style="color:#60A5FA">User (Customer) Flow 🛍️</div>
+    <div class="flow-steps">
+      <div class="flow-step">
+        <div class="num">1</div>
+        <div class="txt"><h4>🏠 Home Page</h4><p>Auto Login modal khulashe → Hero banner, Featured products, Offers dikhashe &nbsp;<code>/</code></p></div>
+      </div>
+      <div class="flow-step">
+        <div class="num">2</div>
+        <div class="txt"><h4>🔑 Register / Login</h4><p>Email + Password → JWT token milashe → Navbar ma name dikhashe &nbsp;<code>/api/auth/login</code></p></div>
+      </div>
+      <div class="flow-step">
+        <div class="num">3</div>
+        <div class="txt"><h4>🛒 Shop & Search</h4><p>Products browse karo, filter by category, Quick View, Search bar &nbsp;<code>/shop</code></p></div>
+      </div>
+      <div class="flow-step">
+        <div class="num">4</div>
+        <div class="txt"><h4>❤️ Wishlist + 🛍️ Cart</h4><p>Products save karo wishlist ma, cart ma add karo, quantity change &nbsp;<code>/wishlist</code> &nbsp;<code>/cart</code></p></div>
+      </div>
+      <div class="flow-step">
+        <div class="num">5</div>
+        <div class="txt"><h4>✅ Checkout & Order</h4><p>Address + Payment → Order place karo → MongoDB ma save → Toast notification &nbsp;<code>/api/orders</code></p></div>
+      </div>
+      <div class="flow-step">
+        <div class="num">6</div>
+        <div class="txt"><h4>📬 Contact</h4><p>Form bhari ne submit karo → Backend ma save → Admin dashboard ma dikhashe &nbsp;<code>/contact</code></p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 6 — ADMIN FLOW
+  ════════════════════════════════════════════ -->
+  <div class="slide s6" id="slide-6">
+    <div class="slide-title">Section 5</div>
+    <div class="slide-heading" style="color:#C5A059">Admin Dashboard Flow 🛡️</div>
+    <div class="admin-steps">
+      <div class="admin-step">
+        <div class="num">1</div>
+        <div><h4>Admin Login</h4><p>admin@vastrika.com / Admin@123 → JWT ma role:admin store thay</p></div>
+      </div>
+      <div class="admin-step">
+        <div class="num">2</div>
+        <div><h4>Dashboard Access</h4><p>Navbar dropdown ma "Admin Dashboard" link dikhashe → <code>/admin</code></p></div>
+      </div>
+      <div class="admin-step">
+        <div class="num">3</div>
+        <div><h4>📊 Stats Cards (5)</h4><p>Revenue 💰 | Orders 📦 | Products 👗 | Customers 👥 | Inquiries 📬</p></div>
+      </div>
+      <div class="admin-step">
+        <div class="num">4</div>
+        <div><h4>📈 Chart Bars</h4><p>Order Status: Processing/Shipped/Delivered/Cancelled % breakdown</p></div>
+      </div>
+      <div class="admin-step">
+        <div class="num">5</div>
+        <div><h4>🗂️ Category Stats</h4><p>Women / Men / Accessories — Product count with progress bars</p></div>
+      </div>
+      <div class="admin-step">
+        <div class="num">6</div>
+        <div><h4>📦 Recent Orders</h4><p>Last 5 orders: ID, Customer, Amount, Status badge, Date</p></div>
+      </div>
+      <div class="admin-step">
+        <div class="num">7</div>
+        <div><h4>📬 Inquiries</h4><p>Recent 5 contact messages: Name, Subject, Message, Status</p></div>
+      </div>
+      <div class="admin-step">
+        <div class="num">8</div>
+        <div><h4>🔄 Live Refresh</h4><p>Refresh button → Backend thi navu data fetch without page reload</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 7 — SECURITY
+  ════════════════════════════════════════════ -->
+  <div class="slide s7" id="slide-7">
+    <div class="slide-title">Section 6</div>
+    <div class="slide-heading">Security — 3 Layer Protection 🔐</div>
+    <div class="sec-layers">
+      <div class="sec-layer l1">
+        <div class="layer-num">1</div>
+        <div>
+          <h4>🔴 Frontend Guard (React)</h4>
+          <p><code>Admin.jsx</code> ma check: <code>if (!isAuthenticated) → redirect to /</code> &nbsp;|&nbsp; <code>if (!isAdmin) → redirect to /</code><br/>Normal user kabhi admin page nathi dekhi shakata. Auto home redirect thay.</p>
+        </div>
+      </div>
+      <div class="sec-layer l2">
+        <div class="layer-num">2</div>
+        <div>
+          <h4>🟡 Backend Middleware (Node.js)</h4>
+          <p><code>protect</code> middleware: JWT token verify kare &nbsp;|&nbsp; <code>admin</code> middleware: <code>user.role === 'admin'</code> check<br/>Direct Postman/curl thi API call karo to pan <strong>403 Forbidden</strong> error aave.</p>
+        </div>
+      </div>
+      <div class="sec-layer l3">
+        <div class="layer-num">3</div>
+        <div>
+          <h4>🟢 Database Level (MongoDB)</h4>
+          <p>User schema: <code>role: enum['user', 'admin'], default: 'user'</code><br/>Nava register thata user always 'user' bane — manually sirf seeder thi admin banay.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 8 — API ROUTES
+  ════════════════════════════════════════════ -->
+  <div class="slide s8" id="slide-8">
+    <div class="slide-title">Section 7</div>
+    <div class="slide-heading">Backend API Routes 🔌</div>
+    <table class="api-table">
+      <thead>
+        <tr><th>Method</th><th>Endpoint</th><th>Description</th><th>Access</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="method get">GET</span></td><td style="color:#C5A059;font-family:monospace">/api/health</td><td>Server + DB status</td><td style="color:#34D399">Public</td></tr>
+        <tr><td><span class="method post">POST</span></td><td style="color:#C5A059;font-family:monospace">/api/auth/register</td><td>New user register</td><td style="color:#34D399">Public</td></tr>
+        <tr><td><span class="method post">POST</span></td><td style="color:#C5A059;font-family:monospace">/api/auth/login</td><td>Login → JWT token</td><td style="color:#34D399">Public</td></tr>
+        <tr><td><span class="method get">GET</span></td><td style="color:#C5A059;font-family:monospace">/api/products</td><td>All products (filter/sort)</td><td style="color:#34D399">Public</td></tr>
+        <tr><td><span class="method post">POST</span></td><td style="color:#C5A059;font-family:monospace">/api/orders</td><td>Place new order</td><td style="color:#A78BFA">🔒 Auth</td></tr>
+        <tr><td><span class="method get">GET</span></td><td style="color:#C5A059;font-family:monospace">/api/orders/myorders</td><td>My orders list</td><td style="color:#A78BFA">🔒 Auth</td></tr>
+        <tr><td><span class="method post">POST</span></td><td style="color:#C5A059;font-family:monospace">/api/contact</td><td>Submit inquiry</td><td style="color:#34D399">Public</td></tr>
+        <tr style="background:rgba(197,160,89,0.05)"><td><span class="method get">GET</span></td><td style="color:#C5A059;font-family:monospace">/api/admin/dashboard</td><td>Full admin stats</td><td style="color:#EF4444">🛡️ Admin Only</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 9 — ALL PAGES
+  ════════════════════════════════════════════ -->
+  <div class="slide s9" id="slide-9">
+    <div class="slide-title">Section 8</div>
+    <div class="slide-heading">All Pages 📄</div>
+    <div class="pages-grid">
+      <div class="page-card">
+        <div class="emoji">🏠</div>
+        <h4>Home</h4>
+        <div class="url">/</div>
+        <div class="who">👥 Everyone</div>
+      </div>
+      <div class="page-card">
+        <div class="emoji">🛒</div>
+        <h4>Shop</h4>
+        <div class="url">/shop</div>
+        <div class="who">👥 Everyone</div>
+      </div>
+      <div class="page-card">
+        <div class="emoji">👗</div>
+        <h4>Product Detail</h4>
+        <div class="url">/product/:id</div>
+        <div class="who">👥 Everyone</div>
+      </div>
+      <div class="page-card">
+        <div class="emoji">🛍️</div>
+        <h4>Cart</h4>
+        <div class="url">/cart</div>
+        <div class="who">👥 Everyone</div>
+      </div>
+      <div class="page-card">
+        <div class="emoji">❤️</div>
+        <h4>Wishlist</h4>
+        <div class="url">/wishlist</div>
+        <div class="who">👥 Everyone</div>
+      </div>
+      <div class="page-card">
+        <div class="emoji">ℹ️</div>
+        <h4>About</h4>
+        <div class="url">/about</div>
+        <div class="who">👥 Everyone</div>
+      </div>
+      <div class="page-card">
+        <div class="emoji">📬</div>
+        <h4>Contact</h4>
+        <div class="url">/contact</div>
+        <div class="who">👥 Everyone</div>
+      </div>
+      <div class="page-card admin-page">
+        <div class="emoji">🛡️</div>
+        <h4>Admin Dashboard</h4>
+        <div class="url">/admin</div>
+        <div class="who">🔒 Admin Only</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 10 — HOW TO RUN
+  ════════════════════════════════════════════ -->
+  <div class="slide s10" id="slide-10">
+    <div class="slide-title">Section 9</div>
+    <div class="slide-heading" style="color:#34D399">Project Kevi Rite Chalavu? 🚀</div>
+    <div class="run-cards">
+      <div class="run-card">
+        <h3>⚡ Terminal 1 — Backend</h3>
+        <pre><span class="comment"># Backend folder ma jao</span>
+cd D:\Vastrika\backend
+
+<span class="comment"># Server start karo</span>
+node server.js
+
+<span class="comment"># Output:</span>
+👑 Vastrika API running...
+📊 http://localhost:5000
+✅ MongoDB Connected</pre>
+      </div>
+      <div class="run-card">
+        <h3>🌐 Terminal 2 — Frontend</h3>
+        <pre><span class="comment"># Root folder ma jao</span>
+cd D:\Vastrika
+
+<span class="comment"># Dev server start karo</span>
+npm run dev
+
+<span class="comment"># Output:</span>
+Local: http://localhost:5173/
+✅ Ready in 500ms</pre>
+      </div>
+      <div class="run-card">
+        <h3>🌱 DB Setup (Pehli Vaar)</h3>
+        <div class="run-step"><div class="rn">1</div><p>Backend folder ma: <code>node seeder.js</code></p></div>
+        <div class="run-step"><div class="rn">2</div><p>12 Products + Admin User + Sample data insert thay</p></div>
+        <div class="run-step"><div class="rn">3</div><p>DB clear karvu hoy: <code>node seeder.js -d</code></p></div>
+      </div>
+      <div class="run-card">
+        <h3>🔑 Admin Test</h3>
+        <div class="run-step"><div class="rn">1</div><p>Open: <code>http://localhost:5173</code></p></div>
+        <div class="run-step"><div class="rn">2</div><p>Login: <code>admin@vastrika.com</code> / <code>Admin@123</code></p></div>
+        <div class="run-step"><div class="rn">3</div><p>Navbar → "Admin Dashboard" click karo</p></div>
+        <div class="run-step"><div class="rn">4</div><p>Ya direct: <code>http://localhost:5173/admin</code></p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       SLIDE 11 — THANK YOU
+  ════════════════════════════════════════════ -->
+  <div class="slide s11" id="slide-11">
+    <div class="crown">👑</div>
+    <h1>VASTRIKA</h1>
+    <div class="tagline">"Where Heritage Meets Luxury"</div>
+    <div class="line"></div>
+    <div class="summary">
+      <div class="sum-item"><div class="val">✅</div><div class="lbl">Frontend</div></div>
+      <div class="sum-item"><div class="val">✅</div><div class="lbl">Backend</div></div>
+      <div class="sum-item"><div class="val">✅</div><div class="lbl">MongoDB</div></div>
+      <div class="sum-item"><div class="val">✅</div><div class="lbl">Admin Panel</div></div>
+      <div class="sum-item"><div class="val">✅</div><div class="lbl">Secure</div></div>
+    </div>
+    <div class="dev">Developed by <strong>Harsh Vaghela</strong> &nbsp;|&nbsp; React + Node.js + MongoDB Atlas &nbsp;|&nbsp; 2026</div>
+  </div>
+
+</div><!-- /slideshow -->
+
+<!-- Controls -->
+<div class="controls">
+  <button class="btn" id="prevBtn" onclick="changeSlide(-1)" disabled>← Prev</button>
+  <span class="slide-counter" id="counter">1 / 11</span>
+  <button class="btn" id="nextBtn" onclick="changeSlide(1)">Next →</button>
+</div>
+
+<script>
+  let current = 1;
+  const total = 11;
+
+  function changeSlide(dir) {
+    const prev = document.getElementById('slide-' + current);
+    current += dir;
+    if (current < 1) current = 1;
+    if (current > total) current = total;
+    const next = document.getElementById('slide-' + current);
+    if (prev) prev.classList.remove('active');
+    if (next) next.classList.add('active');
+    document.getElementById('counter').textContent = current + ' / ' + total;
+    document.getElementById('slideLabel').textContent = 'VASTRIKA • ' + current + ' / ' + total;
+    document.getElementById('progress').style.width = ((current / total) * 100) + '%';
+    document.getElementById('prevBtn').disabled = current === 1;
+    document.getElementById('nextBtn').disabled = current === total;
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') changeSlide(1);
+    if (e.key === 'ArrowLeft') changeSlide(-1);
+  });
+
+  // Init progress
+  document.getElementById('progress').style.width = ((1/total)*100) + '%';
+</script>
+</body>
+</html>
