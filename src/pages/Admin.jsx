@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -109,11 +109,8 @@ const Admin = () => {
   const [error, setError] = useState(null);
   const [lastRefresh, setLastRefresh] = useState(new Date());
 
-  // Redirect non-admin users
-  if (!isAuthenticated) return <Navigate to="/" replace />;
-  if (!isAdmin) return <Navigate to="/" replace />;
-
-  const fetchStats = async () => {
+  // ✅ ALL hooks must be called BEFORE any conditional return (React Rules of Hooks)
+  const fetchStats = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -129,11 +126,21 @@ const Admin = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchStats();
+    // Only fetch if admin — hook is always called, but logic is inside
+    if (isAuthenticated && isAdmin) {
+      fetchStats();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ✅ Redirects AFTER all hooks — React Rules of Hooks compliant
+  // Non-logged-in user → redirect to home (login modal will open)
+  if (!isAuthenticated) return <Navigate to="/" replace />;
+  // Logged-in but NOT admin → redirect to home
+  if (!isAdmin) return <Navigate to="/" replace />;
 
   const formatPrice = (n) =>
     new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
