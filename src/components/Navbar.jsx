@@ -258,7 +258,9 @@ const Navbar = () => {
                         {user?.email}
                       </div>
                       {isAdmin && (
-                        <span
+                        <Link
+                          to="/admin"
+                          onClick={() => setUserDropdownOpen(false)}
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -266,13 +268,16 @@ const Navbar = () => {
                             fontSize: '0.7rem',
                             background: 'rgba(197, 160, 89, 0.2)',
                             color: '#C5A059',
-                            padding: '2px 6px',
+                            padding: '2px 8px',
                             borderRadius: '4px',
                             marginTop: '4px',
+                            textDecoration: 'none',
+                            border: '1px solid rgba(197,160,89,0.3)',
+                            fontWeight: 600,
                           }}
                         >
-                          <ShieldCheck size={12} /> Admin
-                        </span>
+                          <ShieldCheck size={12} /> Admin Dashboard
+                        </Link>
                       )}
                     </div>
 
