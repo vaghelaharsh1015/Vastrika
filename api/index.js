@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 import { connectDB } from '../backend/config/db.js';
 
 // Routes
@@ -19,7 +20,19 @@ const app = express();
 
 // Middleware to ensure DB is connected for serverless calls
 app.use(async (req, res, next) => {
-  await connectDB();
+  if (req.path === '/api/health') {
+    return next();
+  }
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      message:
+        'Database is not connected. Please allow 0.0.0.0/0 in MongoDB Atlas Network Access.',
+    });
+  }
   next();
 });
 

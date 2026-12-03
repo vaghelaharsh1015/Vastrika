@@ -65,6 +65,21 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Ensure MongoDB is connected before handling API routes (auto-reconnect if disconnected)
+app.use('/api', async (req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      message:
+        'Database is not connected. Please check MongoDB Atlas Network Access (IP Whitelist) or internet connection.',
+    });
+  }
+  next();
+});
+
 // Mount Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
