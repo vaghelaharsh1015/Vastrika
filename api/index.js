@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
-import { connectDB } from '../backend/config/db.js';
+import { connectDB, lastDbError } from '../backend/config/db.js';
 
 // Routes
 import authRoutes from '../backend/routes/authRoutes.js';
@@ -29,8 +29,9 @@ app.use(async (req, res, next) => {
   if (mongoose.connection.readyState !== 1) {
     return res.status(503).json({
       success: false,
-      message:
-        'Database is not connected. Please allow 0.0.0.0/0 in MongoDB Atlas Network Access.',
+      message: lastDbError
+        ? `Database connection failed: ${lastDbError}`
+        : 'Database is not connected. Please allow 0.0.0.0/0 in MongoDB Atlas Network Access.',
     });
   }
   next();
@@ -41,10 +42,15 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Health check
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
   res.json({
     success: true,
     message: 'Vastrika Serverless API is online',
+    database: mongoose.connection.readyState === 1 ? 'Connected' : 'Disconnected',
+    dbError: lastDbError || null,
     timestamp: new Date().toISOString(),
   });
 });

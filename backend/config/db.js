@@ -5,9 +5,11 @@ const DEFAULT_URI =
 
 let cachedConnection = null;
 let cachedPromise = null;
+export let lastDbError = null;
 
 export const connectDB = async () => {
   if (cachedConnection && mongoose.connection.readyState === 1) {
+    lastDbError = null;
     return cachedConnection;
   }
 
@@ -22,16 +24,18 @@ export const connectDB = async () => {
     const uri = process.env.MONGO_URI || DEFAULT_URI;
     cachedPromise = mongoose
       .connect(uri, {
-        serverSelectionTimeoutMS: 10000,
+        serverSelectionTimeoutMS: 8000,
       })
       .then((conn) => {
         cachedConnection = conn;
+        lastDbError = null;
         console.log(`[MongoDB Connected]: ${conn.connection.host} (${conn.connection.name})`);
         return conn;
       })
       .catch((error) => {
         cachedPromise = null;
         cachedConnection = null;
+        lastDbError = error.message;
         console.error(`[MongoDB Connection Error]: ${error.message}`);
         return null;
       });

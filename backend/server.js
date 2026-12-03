@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import morgan from 'morgan';
 import mongoose from 'mongoose';
-import { connectDB } from './config/db.js';
+import { connectDB, lastDbError } from './config/db.js';
 
 // Route imports
 import authRoutes from './routes/authRoutes.js';
@@ -73,8 +73,9 @@ app.use('/api', async (req, res, next) => {
   if (mongoose.connection.readyState !== 1) {
     return res.status(503).json({
       success: false,
-      message:
-        'Database is not connected. Please check MongoDB Atlas Network Access (IP Whitelist) or internet connection.',
+      message: lastDbError
+        ? `Database connection failed: ${lastDbError}`
+        : 'Database is not connected. Please check MongoDB Atlas Network Access (IP Whitelist) or internet connection.',
     });
   }
   next();
