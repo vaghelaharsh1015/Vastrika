@@ -52,17 +52,20 @@ export const createApp = () => {
   ].filter(Boolean);
 
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin) {
-          return callback(null, true);
-        }
-        if (allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
-          return callback(null, true);
-        }
-        return callback(new Error('Not allowed by CORS'));
-      },
-      credentials: true,
+    cors((req, callback) => {
+      const origin = req.header('Origin');
+      const host = req.header('Host');
+      const isSameOrigin = origin && host && (origin === `https://${host}` || origin === `http://${host}`);
+
+      if (
+        !origin ||
+        isSameOrigin ||
+        allowedOrigins.includes(origin) ||
+        process.env.NODE_ENV !== 'production'
+      ) {
+        return callback(null, { origin: true, credentials: true });
+      }
+      return callback(new Error('Not allowed by CORS'));
     })
   );
 
