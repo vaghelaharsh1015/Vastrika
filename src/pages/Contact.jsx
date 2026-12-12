@@ -53,13 +53,17 @@ const Contact = () => {
 
     setIsSubmitting(true);
     try {
-      await api.submitContact(formData);
-      addToast(`Thank you ${formData.name}. Your inquiry has been sent to our royal concierge team! ✨`);
+      const res = await api.submitContact(formData);
+      if (res && res.success) {
+        addToast(`Thank you ${formData.name}. Your inquiry has been sent to our royal concierge team! ✨`);
+        setFormData({ name: '', email: '', phone: '', subject: 'Bespoke Consultation', message: '' });
+      } else {
+        addToast(res?.message || 'Unable to submit inquiry. Please check your details.', 'error');
+      }
     } catch {
-      addToast(`Thank you ${formData.name}. Our concierge will get back to you shortly.`);
+      addToast('Network error submitting inquiry. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
-      setFormData({ name: '', email: '', phone: '', subject: 'Bespoke Consultation', message: '' });
     }
   };
 

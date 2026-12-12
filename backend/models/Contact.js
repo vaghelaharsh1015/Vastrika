@@ -12,6 +12,7 @@ const contactSchema = new mongoose.Schema(
       required: [true, 'Please provide your email'],
       trim: true,
       lowercase: true,
+      match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address'],
     },
     phone: {
       type: String,
@@ -36,6 +37,8 @@ const contactSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+contactSchema.index({ status: 1, createdAt: -1 });
 
 const Contact = mongoose.model('Contact', contactSchema);
 export default Contact;

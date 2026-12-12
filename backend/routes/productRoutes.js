@@ -23,6 +23,6 @@ router.route('/:id')
   .put(protect, admin, updateProduct)
   .delete(protect, admin, deleteProduct);
 
-router.post('/:id/reviews', optionalProtect, createProductReview);
+router.post('/:id/reviews', protect, createProductReview);
 
 export default router;

@@ -1,100 +1,111 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ProductGrid from '../components/ProductGrid';
 import FilterBar from '../components/FilterBar';
-import { PRODUCTS } from '../data/products';
-import { Sparkles, SlidersHorizontal, Search, X } from 'lucide-react';
+import { api } from '../services/api';
+import { Sparkles, SlidersHorizontal, Search, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const Shop = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // URL query params
   const categoryParam = searchParams.get('category');
   const filterParam = searchParams.get('filter');
   const searchParam = searchParams.get('search');
 
-  // Filter States
   const [selectedCategory, setSelectedCategory] = useState(categoryParam || 'All');
   const [selectedPriceRange, setSelectedPriceRange] = useState({ label: 'All Prices', min: 0, max: Infinity });
   const [selectedSize, setSelectedSize] = useState('All');
   const [sortBy, setSortBy] = useState('featured');
   const [searchQuery, setSearchQuery] = useState(searchParam || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(searchParam || '');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const [products, setProducts] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   // Sync state when URL params change
   useEffect(() => {
-    if (categoryParam) {
-      setSelectedCategory(categoryParam);
-    } else {
-      setSelectedCategory('All');
-    }
-    if (searchParam) {
+    setSelectedCategory(categoryParam || 'All');
+    if (searchParam !== null) {
       setSearchQuery(searchParam);
+      setDebouncedSearch(searchParam);
     }
-  }, [categoryParam, searchParam]);
+    setPage(1);
+  }, [categoryParam, searchParam, filterParam]);
 
-  // Reset filters
+  // Debounce search query to prevent excessive API calls
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const fetchProducts = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = {
+        page,
+        limit: 12,
+        sortBy,
+      };
+      if (selectedCategory !== 'All') params.category = selectedCategory;
+      if (debouncedSearch.trim()) params.keyword = debouncedSearch.trim();
+      if (selectedPriceRange.min > 0) params.minPrice = selectedPriceRange.min;
+      if (Number.isFinite(selectedPriceRange.max)) params.maxPrice = selectedPriceRange.max;
+      if (selectedSize !== 'All') params.size = selectedSize;
+      if (filterParam === 'new') params.isNewArrival = 'true';
+      if (filterParam === 'featured') params.isFeatured = 'true';
+      if (filterParam === 'bestseller') params.isBestSeller = 'true';
+
+      const res = await api.getProducts(params);
+      if (res.success) {
+        setProducts(res.data || []);
+        setPagination(res.pagination || { page: 1, pages: 1, total: (res.data || []).length });
+      } else {
+        setError(res.message || 'Failed to fetch products');
+      }
+    } catch {
+      setError('Cannot connect to server. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, sortBy, selectedCategory, debouncedSearch, selectedPriceRange, selectedSize, filterParam]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
+
   const resetFilters = () => {
     setSelectedCategory('All');
     setSelectedPriceRange({ label: 'All Prices', min: 0, max: Infinity });
     setSelectedSize('All');
     setSortBy('featured');
     setSearchQuery('');
+    setDebouncedSearch('');
+    setPage(1);
     setSearchParams({});
   };
 
-  // Filter & Sort Pipeline
-  const filteredProducts = useMemo(() => {
-    return PRODUCTS.filter((product) => {
-      // 1. Search filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = product.name.toLowerCase().includes(q);
-        const matchesCategory = product.category.toLowerCase().includes(q);
-        const matchesSubCategory = product.subCategory.toLowerCase().includes(q);
-        const matchesFabric = product.fabric.toLowerCase().includes(q);
-        if (!matchesName && !matchesCategory && !matchesSubCategory && !matchesFabric) {
-          return false;
-        }
-      }
+  const handleCategoryChange = (cat) => {
+    setSelectedCategory(cat);
+    setPage(1);
+  };
 
-      // 2. Category filter
-      if (selectedCategory !== 'All') {
-        if (
-          product.category.toLowerCase() !== selectedCategory.toLowerCase() &&
-          product.subCategory.toLowerCase() !== selectedCategory.toLowerCase()
-        ) {
-          return false;
-        }
-      }
+  const handlePriceChange = (range) => {
+    setSelectedPriceRange(range);
+    setPage(1);
+  };
 
-      // 3. Special URL quick filters
-      if (filterParam === 'new' && !product.isNew) return false;
-      if (filterParam === 'featured' && !product.isFeatured) return false;
-      if (filterParam === 'bestseller' && !product.isBestSeller) return false;
-
-      // 4. Price range filter
-      if (product.price < selectedPriceRange.min || product.price > selectedPriceRange.max) {
-        return false;
-      }
-
-      // 5. Size filter
-      if (selectedSize !== 'All') {
-        if (!product.sizes || !product.sizes.includes(selectedSize)) {
-          return false;
-        }
-      }
-
-      return true;
-    }).sort((a, b) => {
-      if (sortBy === 'price-low') return a.price - b.price;
-      if (sortBy === 'price-high') return b.price - a.price;
-      if (sortBy === 'rating') return b.rating - a.rating;
-      if (sortBy === 'newest') return (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0);
-      if (sortBy === 'popular') return b.reviewCount - a.reviewCount;
-      return 0; // default / featured
-    });
-  }, [selectedCategory, selectedPriceRange, selectedSize, sortBy, searchQuery, filterParam]);
+  const handleSizeChange = (size) => {
+    setSelectedSize(size);
+    setPage(1);
+  };
 
   return (
     <div className="shop-page section-padding">
@@ -108,13 +119,12 @@ const Shop = () => {
             {selectedCategory === 'All' ? 'All Couture & Ready-to-Wear' : `${selectedCategory} Collection`}
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '1rem', marginTop: '6px' }}>
-            Showing {filteredProducts.length} authentic hand-tailored garments & accessories
+            Showing {products.length} of {pagination.total} authentic hand-tailored garments & accessories
           </p>
         </div>
 
-        {/* Top Control Bar (Search + Sort + Mobile Filter Button) */}
+        {/* Top Control Bar */}
         <div className="shop-top-bar">
-          {/* Search box within shop page */}
           <div style={{ position: 'relative', width: '100%', maxWidth: '360px' }}>
             <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
@@ -136,14 +146,14 @@ const Shop = () => {
               <button
                 onClick={() => setSearchQuery('')}
                 style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+                aria-label="Clear search"
               >
                 <X size={16} />
               </button>
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginLeft: 'auto' }}>
-            {/* Mobile Filter Toggle */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginLeft: 'auto', flexWrap: 'wrap' }}>
             <button
               className="btn btn-outline btn-sm"
               onClick={() => setMobileFiltersOpen(!mobileFiltersOpen)}
@@ -153,13 +163,15 @@ const Shop = () => {
               <span>{mobileFiltersOpen ? 'Hide Filters' : 'Filters'}</span>
             </button>
 
-            {/* Sort Dropdown */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Sort By:</span>
               <select
                 className="shop-sort-select"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e) => {
+                  setSortBy(e.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="featured">Featured / Curated</option>
                 <option value="price-low">Price: Low to High</option>
@@ -179,19 +191,19 @@ const Shop = () => {
             {selectedCategory !== 'All' && (
               <span className="btn-sm" style={{ background: 'var(--maroon-light)', color: 'var(--maroon-primary)', borderRadius: 'var(--radius-full)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                 {selectedCategory}
-                <button onClick={() => setSelectedCategory('All')}><X size={14} /></button>
+                <button onClick={() => handleCategoryChange('All')}><X size={14} /></button>
               </span>
             )}
             {selectedSize !== 'All' && (
               <span className="btn-sm" style={{ background: 'var(--maroon-light)', color: 'var(--maroon-primary)', borderRadius: 'var(--radius-full)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                 Size: {selectedSize}
-                <button onClick={() => setSelectedSize('All')}><X size={14} /></button>
+                <button onClick={() => handleSizeChange('All')}><X size={14} /></button>
               </span>
             )}
             {selectedPriceRange.label !== 'All Prices' && (
               <span className="btn-sm" style={{ background: 'var(--maroon-light)', color: 'var(--maroon-primary)', borderRadius: 'var(--radius-full)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                 {selectedPriceRange.label}
-                <button onClick={() => setSelectedPriceRange({ label: 'All Prices', min: 0, max: Infinity })}><X size={14} /></button>
+                <button onClick={() => handlePriceChange({ label: 'All Prices', min: 0, max: Infinity })}><X size={14} /></button>
               </span>
             )}
             {searchQuery && (
@@ -214,21 +226,65 @@ const Shop = () => {
           <div style={{ display: mobileFiltersOpen ? 'block' : undefined }}>
             <FilterBar
               selectedCategory={selectedCategory}
-              setSelectedCategory={setSelectedCategory}
+              setSelectedCategory={handleCategoryChange}
               selectedPriceRange={selectedPriceRange}
-              setSelectedPriceRange={setSelectedPriceRange}
+              setSelectedPriceRange={handlePriceChange}
               selectedSize={selectedSize}
-              setSelectedSize={setSelectedSize}
+              setSelectedSize={handleSizeChange}
               resetFilters={resetFilters}
-              totalResults={filteredProducts.length}
+              totalResults={pagination.total}
             />
           </div>
 
           <div>
-            <ProductGrid
-              products={filteredProducts}
-              emptyMessage="No designs found matching your selected filters. Try choosing another category or clearing price filters."
-            />
+            {loading ? (
+              <div style={{ textAlign: 'center', padding: '64px 20px', color: 'var(--text-muted)' }}>
+                Loading Vastrika collection...
+              </div>
+            ) : error ? (
+              <div style={{ textAlign: 'center', padding: '64px 20px' }}>
+                <p style={{ color: 'var(--maroon-primary)', marginBottom: '16px' }}>{error}</p>
+                <button className="btn btn-primary btn-sm" onClick={fetchProducts}>
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <>
+                <ProductGrid
+                  products={products}
+                  emptyMessage="No designs found matching your selected filters. Try choosing another category or clearing price filters."
+                />
+
+                {/* Pagination */}
+                {pagination.pages > 1 && (
+                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', marginTop: '40px', flexWrap: 'wrap' }}>
+                    <button
+                      className="btn btn-outline btn-sm"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      <ChevronLeft size={16} /> Prev
+                    </button>
+                    {Array.from({ length: pagination.pages }, (_, i) => i + 1).map((p) => (
+                      <button
+                        key={p}
+                        className={`btn btn-sm ${p === page ? 'btn-primary' : 'btn-outline'}`}
+                        onClick={() => setPage(p)}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                    <button
+                      className="btn btn-outline btn-sm"
+                      disabled={page >= pagination.pages}
+                      onClick={() => setPage((p) => Math.min(pagination.pages, p + 1))}
+                    >
+                      Next <ChevronRight size={16} />
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>

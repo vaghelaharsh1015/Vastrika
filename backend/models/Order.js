@@ -52,20 +52,24 @@ const orderSchema = new mongoose.Schema(
       type: Number,
       required: true,
       default: 0.0,
+      min: 0,
     },
     shippingPrice: {
       type: Number,
       required: true,
       default: 0.0,
+      min: 0,
     },
     taxPrice: {
       type: Number,
       required: true,
       default: 0.0,
+      min: 0,
     },
     discountAmount: {
       type: Number,
       default: 0.0,
+      min: 0,
     },
     promoCode: {
       type: String,
@@ -75,6 +79,7 @@ const orderSchema = new mongoose.Schema(
       type: Number,
       required: true,
       default: 0.0,
+      min: 0,
     },
     isPaid: {
       type: Boolean,
@@ -98,6 +103,10 @@ const orderSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ orderStatus: 1 });
+orderSchema.index({ createdAt: -1 });
 
 const Order = mongoose.model('Order', orderSchema);
 export default Order;

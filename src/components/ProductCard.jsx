@@ -50,7 +50,7 @@ const ProductCard = ({ product }) => {
 
         <Link to={`/product/${product.id}`}>
           <img
-            src={product.images[0]}
+            src={product.images?.[0] || product.image}
             alt={product.name}
             loading="lazy"
           />

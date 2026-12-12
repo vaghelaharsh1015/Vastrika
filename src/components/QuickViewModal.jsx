@@ -43,8 +43,9 @@ const QuickViewModal = () => {
           {/* Product Image */}
           <div style={{ position: 'relative', background: 'var(--bg-surface)' }}>
             <img
-              src={quickViewProduct.images[0]}
+              src={quickViewProduct.images?.[0] || quickViewProduct.image}
               alt={quickViewProduct.name}
+              loading="lazy"
               style={{ width: '100%', height: '100%', maxHeight: '480px', objectFit: 'cover' }}
             />
           </div>

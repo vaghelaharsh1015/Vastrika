@@ -17,7 +17,7 @@ router.route('/')
 router.get('/myorders', protect, getMyOrders);
 
 router.route('/:id')
-  .get(optionalProtect, getOrderById);
+  .get(protect, getOrderById);
 
 router.put('/:id/status', protect, admin, updateOrderStatus);
 

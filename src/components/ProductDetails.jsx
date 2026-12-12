@@ -56,13 +56,13 @@ const ProductDetails = ({ product }) => {
       <div className="product-gallery">
         <div className="main-image-frame">
           <img
-            src={product.images[selectedImage] || product.images[0]}
+            src={(product.images && product.images[selectedImage]) || product.images?.[0] || product.image}
             alt={product.name}
           />
         </div>
 
         {/* Thumbnail Selector */}
-        {product.images.length > 1 && (
+        {product.images && product.images.length > 1 && (
           <div className="thumbnails-row">
             {product.images.map((img, idx) => (
               <button

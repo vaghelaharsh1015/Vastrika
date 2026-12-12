@@ -1,5 +1,7 @@
 import Contact from '../models/Contact.js';
 
+const VALID_INQUIRY_STATUSES = ['New', 'In Progress', 'Resolved', 'Archived'];
+
 // @desc    Submit a new contact / customer inquiry
 // @route   POST /api/contact
 // @access  Public
@@ -7,7 +9,16 @@ export const submitContact = async (req, res) => {
   try {
     const { name, email, phone, subject, message } = req.body;
 
-    if (!name || !email || !subject || !message) {
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      typeof subject !== 'string' ||
+      typeof message !== 'string' ||
+      !name.trim() ||
+      !email.trim() ||
+      !subject.trim() ||
+      !message.trim()
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Please fill in all required fields (Name, Email, Subject, Message)',
@@ -15,20 +26,20 @@ export const submitContact = async (req, res) => {
     }
 
     const inquiry = await Contact.create({
-      name,
-      email: email.toLowerCase(),
-      phone: phone || '',
-      subject,
-      message,
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      phone: typeof phone === 'string' ? phone.trim() : '',
+      subject: subject.trim(),
+      message: message.trim(),
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: 'Thank you for reaching out to Vastrika! Our royal concierge team will respond shortly.',
       data: inquiry,
     });
   } catch (error) {
-    res.status(400).json({
+    return res.status(400).json({
       success: false,
       message: error.message || 'Failed to submit inquiry',
     });
@@ -41,13 +52,13 @@ export const submitContact = async (req, res) => {
 export const getAllInquiries = async (req, res) => {
   try {
     const inquiries = await Contact.find({}).sort({ createdAt: -1 });
-    res.json({
+    return res.json({
       success: true,
       count: inquiries.length,
       data: inquiries,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
@@ -60,6 +71,13 @@ export const getAllInquiries = async (req, res) => {
 export const updateInquiryStatus = async (req, res) => {
   try {
     const { status } = req.body;
+    if (!status || !VALID_INQUIRY_STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid inquiry status value',
+      });
+    }
+
     const inquiry = await Contact.findById(req.params.id);
 
     if (!inquiry) {
@@ -69,16 +87,16 @@ export const updateInquiryStatus = async (req, res) => {
       });
     }
 
-    inquiry.status = status || inquiry.status;
+    inquiry.status = status;
     const updated = await inquiry.save();
 
-    res.json({
+    return res.json({
       success: true,
       message: 'Inquiry status updated',
       data: updated,
     });
   } catch (error) {
-    res.status(400).json({
+    return res.status(400).json({
       success: false,
       message: error.message,
     });

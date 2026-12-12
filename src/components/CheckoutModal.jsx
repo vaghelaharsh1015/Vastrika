@@ -23,12 +23,13 @@ const CheckoutModal = () => {
     cartSubtotal, 
     promoDiscount, 
     shippingFee, 
-    cartTotal, 
+    cartTotal,
+    appliedPromo,
     clearCart,
     addToast 
   } = useCart();
 
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
@@ -45,6 +46,7 @@ const CheckoutModal = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [orderId, setOrderId] = useState('');
+  const [orderError, setOrderError] = useState('');
 
   // Prefill user details if logged in
   useEffect(() => {
@@ -71,14 +73,14 @@ const CheckoutModal = () => {
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
-    if (!formData.fullName || !formData.email || !formData.phone || !formData.address || !formData.pincode) {
+    setOrderError('');
+
+    if (!formData.fullName || !formData.email || !formData.phone || !formData.address || !formData.city || !formData.state || !formData.pincode) {
       addToast('Please complete all shipping address fields', 'error');
       return;
     }
 
     setIsSubmitting(true);
-
-    const generatedId = `VST-${Math.floor(100000 + Math.random() * 900000)}`;
 
     try {
       const orderPayload = {
@@ -88,52 +90,51 @@ const CheckoutModal = () => {
           name: item.product.name,
           quantity: item.quantity,
           image: (item.product.images && item.product.images[0]) || item.product.image,
-          price: item.product.price,
           selectedSize: item.selectedSize || 'Free Size',
           selectedColor: item.selectedColor || (item.product.colors && item.product.colors[0]?.name) || 'Default',
         })),
         shippingAddress: {
-          fullName: formData.fullName,
-          phone: formData.phone,
-          street: formData.address,
-          city: formData.city,
-          state: formData.state,
-          pincode: formData.pincode,
+          fullName: formData.fullName.trim(),
+          phone: formData.phone.trim(),
+          street: formData.address.trim(),
+          city: formData.city.trim(),
+          state: formData.state.trim(),
+          pincode: formData.pincode.trim(),
         },
         guestInfo: {
-          fullName: formData.fullName,
-          email: formData.email,
-          phone: formData.phone,
+          fullName: formData.fullName.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
         },
         paymentMethod: formData.paymentMethod ? formData.paymentMethod.toUpperCase() : 'COD',
-        itemsPrice: cartSubtotal,
-        taxPrice: Math.round(cartSubtotal * 0.05),
-        shippingPrice: shippingFee,
-        discountAmount: promoDiscount,
-        totalPrice: cartTotal,
+        promoCode: appliedPromo?.code || '',
       };
 
       const res = await api.createOrder(orderPayload);
-      if (res && res.data && res.data._id) {
+      if (res && res.success && res.data && res.data._id) {
         setOrderId(res.data._id);
+        setOrderPlaced(true);
+        clearCart();
+        addToast('Order placed successfully! 👑', 'success');
       } else {
-        setOrderId(generatedId);
+        const msg = res?.message || 'Unable to place order. Please review your details and try again.';
+        setOrderError(msg);
+        addToast(msg, 'error');
       }
-    } catch (err) {
-      console.warn('Backend order sync fallback:', err);
-      setOrderId(generatedId);
+    } catch {
+      const msg = 'Unable to reach server to place your order. Please try again.';
+      setOrderError(msg);
+      addToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
-      setOrderPlaced(true);
-      clearCart();
-      addToast('Order placed successfully! Stored in MongoDB 👑', 'success');
     }
   };
 
   const handleFinish = () => {
     setOrderPlaced(false);
+    setOrderError('');
     closeCheckout();
-    navigate('/shop');
+    navigate(isAuthenticated ? '/orders' : '/shop');
   };
 
   return (
@@ -194,14 +195,18 @@ const CheckoutModal = () => {
                 <span style={{ color: 'var(--text-muted)' }}>Payment Method:</span>
                 <strong style={{ textTransform: 'uppercase' }}>{formData.paymentMethod}</strong>
               </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Payment Status:</span>
+                <strong>{formData.paymentMethod === 'cod' ? 'Pay on Delivery (COD)' : 'Pending Verification'}</strong>
+              </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid var(--border-light)', fontSize: '1rem' }}>
-                <span>Total Amount Paid:</span>
+                <span>Order Total:</span>
                 <strong style={{ color: 'var(--maroon-primary)' }}>₹{cartTotal.toLocaleString('en-IN')}</strong>
               </div>
             </div>
 
             <button className="btn btn-primary" onClick={handleFinish}>
-              <span>Continue Shopping</span>
+              <span>{isAuthenticated ? 'View My Orders' : 'Continue Shopping'}</span>
               <ArrowRight size={18} />
             </button>
           </div>
@@ -217,6 +222,11 @@ const CheckoutModal = () => {
             </div>
 
             <form onSubmit={handlePlaceOrder}>
+              {orderError && (
+                <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', padding: '12px 14px', borderRadius: 'var(--radius-sm)', marginBottom: '16px', fontSize: '0.88rem' }}>
+                  {orderError}
+                </div>
+              )}
               {/* Shipping Address Section */}
               <h4 style={{ fontSize: '1rem', color: 'var(--text-dark)', marginBottom: '16px', borderBottom: '1px solid var(--border-light)', paddingBottom: '8px' }}>
                 1. Shipping & Contact Details

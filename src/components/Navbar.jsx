@@ -138,17 +138,48 @@ const Navbar = () => {
                   </Link>
 
                   {isAuthenticated ? (
-                    <button
-                      onClick={() => {
-                        logout();
-                        closeMobileMenu();
-                      }}
-                      className="btn btn-outline"
-                      style={{ width: '100%', justifyContent: 'space-between', color: '#EF4444' }}
-                    >
-                      <span>Sign Out ({user?.name?.split(' ')[0]})</span>
-                      <LogOut size={16} />
-                    </button>
+                    <>
+                      <Link
+                        to="/profile"
+                        className="btn btn-outline"
+                        style={{ width: '100%', justifyContent: 'space-between' }}
+                        onClick={closeMobileMenu}
+                      >
+                        <span>My Profile</span>
+                        <ChevronRight size={16} />
+                      </Link>
+                      <Link
+                        to="/orders"
+                        className="btn btn-outline"
+                        style={{ width: '100%', justifyContent: 'space-between' }}
+                        onClick={closeMobileMenu}
+                      >
+                        <span>My Orders</span>
+                        <ChevronRight size={16} />
+                      </Link>
+                      {isAdmin && (
+                        <Link
+                          to="/admin"
+                          className="btn btn-outline"
+                          style={{ width: '100%', justifyContent: 'space-between', color: '#C5A059' }}
+                          onClick={closeMobileMenu}
+                        >
+                          <span>Admin Dashboard</span>
+                          <ShieldCheck size={16} />
+                        </Link>
+                      )}
+                      <button
+                        onClick={() => {
+                          logout();
+                          closeMobileMenu();
+                        }}
+                        className="btn btn-outline"
+                        style={{ width: '100%', justifyContent: 'space-between', color: '#EF4444' }}
+                      >
+                        <span>Sign Out ({user?.name?.split(' ')[0]})</span>
+                        <LogOut size={16} />
+                      </button>
+                    </>
                   ) : (
                     <button
                       onClick={() => {
@@ -257,29 +288,61 @@ const Navbar = () => {
                       <div style={{ fontSize: '0.75rem', color: '#B3A898', textOverflow: 'ellipsis', overflow: 'hidden' }}>
                         {user?.email}
                       </div>
-                      {isAdmin && (
-                        <Link
-                          to="/admin"
-                          onClick={() => setUserDropdownOpen(false)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            fontSize: '0.7rem',
-                            background: 'rgba(197, 160, 89, 0.2)',
-                            color: '#C5A059',
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            marginTop: '4px',
-                            textDecoration: 'none',
-                            border: '1px solid rgba(197,160,89,0.3)',
-                            fontWeight: 600,
-                          }}
-                        >
-                          <ShieldCheck size={12} /> Admin Dashboard
-                        </Link>
-                      )}
                     </div>
+
+                    <Link
+                      to="/profile"
+                      onClick={() => setUserDropdownOpen(false)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        color: '#F9F6F0',
+                        padding: '8px',
+                        borderRadius: '6px',
+                        textDecoration: 'none',
+                        fontSize: '0.85rem',
+                      }}
+                    >
+                      <User size={15} /> My Profile
+                    </Link>
+
+                    <Link
+                      to="/orders"
+                      onClick={() => setUserDropdownOpen(false)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        color: '#F9F6F0',
+                        padding: '8px',
+                        borderRadius: '6px',
+                        textDecoration: 'none',
+                        fontSize: '0.85rem',
+                      }}
+                    >
+                      <ShoppingBag size={15} /> My Orders
+                    </Link>
+
+                    {isAdmin && (
+                      <Link
+                        to="/admin"
+                        onClick={() => setUserDropdownOpen(false)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          color: '#C5A059',
+                          padding: '8px',
+                          borderRadius: '6px',
+                          textDecoration: 'none',
+                          fontSize: '0.85rem',
+                          fontWeight: 600,
+                        }}
+                      >
+                        <ShieldCheck size={15} /> Admin Dashboard
+                      </Link>
+                    )}
 
                     <button
                       onClick={() => {

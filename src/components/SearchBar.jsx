@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
-import { PRODUCTS } from '../data/products';
+import { api } from '../services/api';
 import { Search, X, ArrowRight, Sparkles } from 'lucide-react';
 
 const POPULAR_SEARCHES = ['Velvet Lehenga', 'Silk Sherwani', 'Banarasi Saree', 'Chanderi Kurta', 'Mojaris', 'Nehru Jacket'];
@@ -9,6 +9,8 @@ const POPULAR_SEARCHES = ['Velvet Lehenga', 'Silk Sherwani', 'Banarasi Saree', '
 const SearchBar = () => {
   const { isSearchOpen, closeSearch } = useCart();
   const [searchTerm, setSearchTerm] = useState('');
+  const [filteredResults, setFilteredResults] = useState([]);
+  const [searching, setSearching] = useState(false);
   const inputRef = useRef(null);
   const navigate = useNavigate();
 
@@ -17,23 +19,37 @@ const SearchBar = () => {
       setTimeout(() => inputRef.current?.focus(), 100);
     } else {
       setSearchTerm('');
+      setFilteredResults([]);
     }
   }, [isSearchOpen]);
 
-  if (!isSearchOpen) return null;
+  useEffect(() => {
+    const q = searchTerm.trim();
+    if (!q) {
+      setFilteredResults([]);
+      return;
+    }
+    let active = true;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.getProducts({ keyword: q, limit: 5 });
+        if (active && res.success) {
+          setFilteredResults(res.data || []);
+        }
+      } catch {
+        if (active) setFilteredResults([]);
+      } finally {
+        if (active) setSearching(false);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [searchTerm]);
 
-  const filteredResults = searchTerm.trim() === ''
-    ? []
-    : PRODUCTS.filter((p) => {
-        const query = searchTerm.toLowerCase();
-        return (
-          p.name.toLowerCase().includes(query) ||
-          p.category.toLowerCase().includes(query) ||
-          p.subCategory.toLowerCase().includes(query) ||
-          p.fabric.toLowerCase().includes(query) ||
-          p.color.toLowerCase().includes(query)
-        );
-      }).slice(0, 5);
+  if (!isSearchOpen) return null;
 
   const handleSelectProduct = (productId) => {
     closeSearch();

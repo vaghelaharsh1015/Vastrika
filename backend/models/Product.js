@@ -101,6 +101,7 @@ const productSchema = new mongoose.Schema(
     stockQuantity: {
       type: Number,
       default: 50,
+      min: 0,
     },
     isFeatured: {
       type: Boolean,
@@ -142,6 +143,13 @@ const productSchema = new mongoose.Schema(
 productSchema.virtual('id').get(function () {
   return this.customId || this._id.toHexString();
 });
+
+// Indexes for fast filtering, sorting, and search
+productSchema.index({ category: 1, subCategory: 1 });
+productSchema.index({ price: 1 });
+productSchema.index({ rating: -1 });
+productSchema.index({ isFeatured: 1, isNewArrival: 1, isBestSeller: 1, isTrending: 1 });
+productSchema.index({ createdAt: -1 });
 
 const Product = mongoose.model('Product', productSchema);
 export default Product;

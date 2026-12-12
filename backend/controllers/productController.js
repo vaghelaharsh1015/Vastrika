@@ -1,59 +1,126 @@
 import Product from '../models/Product.js';
 
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const ALLOWED_PRODUCT_FIELDS = [
+  'customId',
+  'name',
+  'category',
+  'subCategory',
+  'price',
+  'originalPrice',
+  'discount',
+  'image',
+  'gallery',
+  'description',
+  'fabric',
+  'craft',
+  'occasion',
+  'care',
+  'dispatchTime',
+  'inStock',
+  'stockQuantity',
+  'isFeatured',
+  'isNewArrival',
+  'isBestSeller',
+  'isTrending',
+  'sizes',
+  'colors',
+  'tags',
+];
+
+const pickProductFields = (body) => {
+  const payload = {};
+  for (const key of ALLOWED_PRODUCT_FIELDS) {
+    if (body[key] !== undefined) {
+      payload[key] = body[key];
+    }
+  }
+  return payload;
+};
+
+const findProductByIdentifier = async (id) => {
+  if (id.match(/^[0-9a-fA-F]{24}$/)) {
+    const byId = await Product.findById(id);
+    if (byId) return byId;
+  }
+  return Product.findOne({ customId: id });
+};
+
 // @desc    Fetch all products with filtering, search & pagination
 // @route   GET /api/products
 // @access  Public
 export const getProducts = async (req, res) => {
   try {
-    const pageSize = Number(req.query.limit) || 50;
-    const page = Number(req.query.page) || 1;
+    const pageSize = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const page = Math.max(1, Number(req.query.page) || 1);
 
-    const query = {};
+    const andConditions = [];
 
-    // 1. Keyword search (Name, Description, Tags, Fabric)
-    if (req.query.keyword) {
-      query.$or = [
-        { name: { $regex: req.query.keyword, $options: 'i' } },
-        { description: { $regex: req.query.keyword, $options: 'i' } },
-        { tags: { $regex: req.query.keyword, $options: 'i' } },
-        { fabric: { $regex: req.query.keyword, $options: 'i' } },
-      ];
+    // 1. Keyword search (Name, Description, Tags, Fabric, Category, SubCategory)
+    if (typeof req.query.keyword === 'string' && req.query.keyword.trim()) {
+      const safeKeyword = escapeRegex(req.query.keyword.trim());
+      andConditions.push({
+        $or: [
+          { name: { $regex: safeKeyword, $options: 'i' } },
+          { description: { $regex: safeKeyword, $options: 'i' } },
+          { tags: { $regex: safeKeyword, $options: 'i' } },
+          { fabric: { $regex: safeKeyword, $options: 'i' } },
+          { category: { $regex: safeKeyword, $options: 'i' } },
+          { subCategory: { $regex: safeKeyword, $options: 'i' } },
+        ],
+      });
     }
 
     // 2. Category filter
-    if (req.query.category && req.query.category.toLowerCase() !== 'all') {
-      const catRegex = new RegExp(`^${req.query.category.trim()}$`, 'i');
-      query.$or = [
-        { category: catRegex },
-        { subCategory: catRegex },
-      ];
+    if (typeof req.query.category === 'string' && req.query.category.trim() && req.query.category.toLowerCase() !== 'all') {
+      const catRegex = new RegExp(`^${escapeRegex(req.query.category.trim())}$`, 'i');
+      andConditions.push({
+        $or: [{ category: catRegex }, { subCategory: catRegex }],
+      });
     }
+
+    const query = andConditions.length > 0 ? { $and: andConditions } : {};
 
     // 3. Price filter
-    if (req.query.minPrice || req.query.maxPrice) {
+    if (req.query.minPrice !== undefined || req.query.maxPrice !== undefined) {
       query.price = {};
-      if (req.query.minPrice) query.price.$gte = Number(req.query.minPrice);
-      if (req.query.maxPrice) query.price.$lte = Number(req.query.maxPrice);
+      if (req.query.minPrice !== undefined && req.query.minPrice !== '') {
+        const minP = Number(req.query.minPrice);
+        if (!Number.isNaN(minP)) query.price.$gte = minP;
+      }
+      if (req.query.maxPrice !== undefined && req.query.maxPrice !== '') {
+        const maxP = Number(req.query.maxPrice);
+        if (!Number.isNaN(maxP) && Number.isFinite(maxP)) query.price.$lte = maxP;
+      }
+      if (Object.keys(query.price).length === 0) delete query.price;
     }
 
-    // 4. Badges / Flags (featured, new, trending, bestseller)
+    // 4. Size filter
+    if (typeof req.query.size === 'string' && req.query.size.trim() && req.query.size.toLowerCase() !== 'all') {
+      query.sizes = req.query.size.trim();
+    }
+
+    // 5. Badges / Flags
     if (req.query.isFeatured === 'true') query.isFeatured = true;
     if (req.query.isNewArrival === 'true') query.isNewArrival = true;
     if (req.query.isBestSeller === 'true') query.isBestSeller = true;
     if (req.query.isTrending === 'true') query.isTrending = true;
 
-    // 5. In stock filter
+    // 6. In stock filter
     if (req.query.inStock === 'true') query.inStock = true;
 
-    // 6. Sorting
+    // 7. Sorting
     let sortOption = { createdAt: -1 };
     if (req.query.sortBy) {
       switch (req.query.sortBy) {
         case 'price-asc':
+        case 'price-low':
         case 'low-to-high':
           sortOption = { price: 1 };
           break;
         case 'price-desc':
+        case 'price-high':
         case 'high-to-low':
           sortOption = { price: -1 };
           break;
@@ -66,11 +133,15 @@ export const getProducts = async (req, res) => {
           sortOption = { discount: -1 };
           break;
         case 'bestseller':
-          sortOption = { isBestSeller: -1, rating: -1 };
+        case 'popular':
+          sortOption = { isBestSeller: -1, reviewCount: -1, rating: -1 };
+          break;
+        case 'featured':
+          sortOption = { isFeatured: -1, createdAt: -1 };
           break;
         case 'newest':
         default:
-          sortOption = { createdAt: -1 };
+          sortOption = { isNewArrival: -1, createdAt: -1 };
           break;
       }
     }
@@ -86,7 +157,7 @@ export const getProducts = async (req, res) => {
       data: products,
       pagination: {
         page,
-        pages: Math.ceil(count / pageSize),
+        pages: Math.max(1, Math.ceil(count / pageSize)),
         total: count,
       },
     });
@@ -103,31 +174,20 @@ export const getProducts = async (req, res) => {
 // @access  Public
 export const getProductById = async (req, res) => {
   try {
-    const { id } = req.params;
-    let product;
-
-    // Check if valid ObjectId or query customId
-    if (id.match(/^[0-9a-fA-F]{24}$/)) {
-      product = await Product.findById(id);
-    }
-
-    if (!product) {
-      product = await Product.findOne({ customId: id });
-    }
+    const product = await findProductByIdentifier(req.params.id);
 
     if (product) {
-      res.json({
+      return res.json({
         success: true,
         data: product,
       });
-    } else {
-      res.status(404).json({
-        success: false,
-        message: 'Product not found',
-      });
     }
+    return res.status(404).json({
+      success: false,
+      message: 'Product not found',
+    });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
@@ -176,7 +236,8 @@ export const getCategoriesSummary = async (req, res) => {
 // @access  Private/Admin
 export const createProduct = async (req, res) => {
   try {
-    const product = new Product(req.body);
+    const payload = pickProductFields(req.body);
+    const product = new Product(payload);
     const createdProduct = await product.save();
     res.status(201).json({
       success: true,
@@ -196,15 +257,7 @@ export const createProduct = async (req, res) => {
 // @access  Private/Admin
 export const updateProduct = async (req, res) => {
   try {
-    const { id } = req.params;
-    let product;
-
-    if (id.match(/^[0-9a-fA-F]{24}$/)) {
-      product = await Product.findById(id);
-    }
-    if (!product) {
-      product = await Product.findOne({ customId: id });
-    }
+    const product = await findProductByIdentifier(req.params.id);
 
     if (!product) {
       return res.status(404).json({
@@ -213,16 +266,21 @@ export const updateProduct = async (req, res) => {
       });
     }
 
-    Object.assign(product, req.body);
+    const updates = pickProductFields(req.body);
+    Object.assign(product, updates);
+    if (product.stockQuantity !== undefined) {
+      product.inStock = product.stockQuantity > 0;
+    }
+
     const updatedProduct = await product.save();
 
-    res.json({
+    return res.json({
       success: true,
       message: 'Product updated successfully',
       data: updatedProduct,
     });
   } catch (error) {
-    res.status(400).json({
+    return res.status(400).json({
       success: false,
       message: error.message,
     });
@@ -234,15 +292,7 @@ export const updateProduct = async (req, res) => {
 // @access  Private/Admin
 export const deleteProduct = async (req, res) => {
   try {
-    const { id } = req.params;
-    let product;
-
-    if (id.match(/^[0-9a-fA-F]{24}$/)) {
-      product = await Product.findById(id);
-    }
-    if (!product) {
-      product = await Product.findOne({ customId: id });
-    }
+    const product = await findProductByIdentifier(req.params.id);
 
     if (!product) {
       return res.status(404).json({
@@ -252,12 +302,12 @@ export const deleteProduct = async (req, res) => {
     }
 
     await Product.deleteOne({ _id: product._id });
-    res.json({
+    return res.json({
       success: true,
       message: 'Product removed successfully',
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
@@ -269,16 +319,24 @@ export const deleteProduct = async (req, res) => {
 // @access  Private
 export const createProductReview = async (req, res) => {
   try {
-    const { rating, comment, name } = req.body;
-    const { id } = req.params;
+    const { rating, comment } = req.body;
+    const numericRating = Number(rating);
 
-    let product;
-    if (id.match(/^[0-9a-fA-F]{24}$/)) {
-      product = await Product.findById(id);
+    if (!numericRating || numericRating < 1 || numericRating > 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Rating must be between 1 and 5',
+      });
     }
-    if (!product) {
-      product = await Product.findOne({ customId: id });
+
+    if (typeof comment !== 'string' || !comment.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a review comment',
+      });
     }
+
+    const product = await findProductByIdentifier(req.params.id);
 
     if (!product) {
       return res.status(404).json({
@@ -287,27 +345,40 @@ export const createProductReview = async (req, res) => {
       });
     }
 
+    const alreadyReviewed = product.reviews.some(
+      (r) => r.user && r.user.toString() === req.user._id.toString()
+    );
+    if (alreadyReviewed) {
+      return res.status(400).json({
+        success: false,
+        message: 'You have already reviewed this product',
+      });
+    }
+
     const review = {
-      name: name || (req.user ? req.user.name : 'Vastrika Patron'),
-      rating: Number(rating) || 5,
-      comment,
-      user: req.user ? req.user._id : undefined,
+      name: req.user.name,
+      rating: numericRating,
+      comment: comment.trim(),
+      user: req.user._id,
     };
 
     product.reviews.push(review);
     product.reviewCount = product.reviews.length;
-    product.rating =
-      product.reviews.reduce((acc, item) => item.rating + acc, 0) /
-      product.reviews.length;
+    product.rating = Number(
+      (
+        product.reviews.reduce((acc, item) => item.rating + acc, 0) /
+        product.reviews.length
+      ).toFixed(1)
+    );
 
     await product.save();
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: 'Review added successfully',
       data: product,
     });
   } catch (error) {
-    res.status(400).json({
+    return res.status(400).json({
       success: false,
       message: error.message,
     });

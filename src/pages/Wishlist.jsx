@@ -58,7 +58,7 @@ const Wishlist = () => {
                 </button>
 
                 <Link to={`/product/${product.id}`}>
-                  <img src={product.images[0]} alt={product.name} />
+                  <img src={product.images?.[0] || product.image} alt={product.name} loading="lazy" />
                 </Link>
               </div>
 

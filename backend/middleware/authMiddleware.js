@@ -1,6 +1,14 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 
+export const getJwtSecret = () => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET environment variable is not configured');
+  }
+  return secret;
+};
+
 // Protect routes - must be logged in
 export const protect = async (req, res, next) => {
   let token;
@@ -11,11 +19,14 @@ export const protect = async (req, res, next) => {
   ) {
     try {
       token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(
-        token,
-        process.env.JWT_SECRET || 'vastrika_super_secret_jwt_key_2025_luxury_ethnic_fashion'
-      );
+      if (!token) {
+        return res.status(401).json({
+          success: false,
+          message: 'Not authorized, no authentication token provided',
+        });
+      }
 
+      const decoded = jwt.verify(token, getJwtSecret());
       req.user = await User.findById(decoded.id).select('-password');
 
       if (!req.user) {
@@ -27,6 +38,13 @@ export const protect = async (req, res, next) => {
 
       return next();
     } catch (error) {
+      if (error.message.includes('JWT_SECRET')) {
+        console.error('Server configuration error:', error.message);
+        return res.status(500).json({
+          success: false,
+          message: 'Server authentication configuration error',
+        });
+      }
       console.error('JWT verification error:', error.message);
       return res.status(401).json({
         success: false,
@@ -35,31 +53,25 @@ export const protect = async (req, res, next) => {
     }
   }
 
-  if (!token) {
-    return res.status(401).json({
-      success: false,
-      message: 'Not authorized, no authentication token provided',
-    });
-  }
+  return res.status(401).json({
+    success: false,
+    message: 'Not authorized, no authentication token provided',
+  });
 };
 
 // Optional auth - attaches user if valid token exists, proceeds regardless
 export const optionalProtect = async (req, res, next) => {
-  let token;
-
   if (
     req.headers.authorization &&
     req.headers.authorization.startsWith('Bearer')
   ) {
     try {
-      token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(
-        token,
-        process.env.JWT_SECRET || 'vastrika_super_secret_jwt_key_2025_luxury_ethnic_fashion'
-      );
-      req.user = await User.findById(decoded.id).select('-password');
-    } catch (error) {
-      // Ignore token errors for optional auth
+      const token = req.headers.authorization.split(' ')[1];
+      if (token) {
+        const decoded = jwt.verify(token, getJwtSecret());
+        req.user = await User.findById(decoded.id).select('-password');
+      }
+    } catch {
       req.user = null;
     }
   }
@@ -69,11 +81,10 @@ export const optionalProtect = async (req, res, next) => {
 // Admin middleware - must be admin role
 export const admin = (req, res, next) => {
   if (req.user && req.user.role === 'admin') {
-    next();
-  } else {
-    res.status(403).json({
-      success: false,
-      message: 'Access denied: Administrator privileges required',
-    });
+    return next();
   }
+  return res.status(403).json({
+    success: false,
+    message: 'Access denied: Administrator privileges required',
+  });
 };

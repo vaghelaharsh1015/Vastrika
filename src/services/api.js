@@ -11,106 +11,221 @@ const getAuthHeaders = () => {
   };
 };
 
+export const normalizeProduct = (p) => {
+  if (!p) return null;
+  const images =
+    Array.isArray(p.gallery) && p.gallery.length > 0
+      ? p.gallery
+      : p.images && p.images.length > 0
+      ? p.images
+      : p.image
+      ? [p.image]
+      : [];
+
+  return {
+    ...p,
+    id: p.customId || p.id || p._id,
+    _id: p._id,
+    image: p.image || images[0] || '',
+    images,
+    isNew: p.isNewArrival ?? p.isNew ?? false,
+    tag:
+      p.tag ||
+      (Array.isArray(p.tags) && p.tags[0]) ||
+      (p.isBestSeller ? 'Bestseller' : p.isNewArrival ? 'New Arrival' : ''),
+    color: p.color || (Array.isArray(p.colors) && p.colors[0]?.name) || 'Default',
+  };
+};
+
+const request = async (endpoint, options = {}) => {
+  const res = await fetch(`${API_BASE_URL}${endpoint}`, options);
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = { success: false, message: res.statusText || 'Unexpected server response' };
+  }
+  if (!res.ok && data && data.success === undefined) {
+    data.success = false;
+  }
+  return { ...data, status: res.status };
+};
+
 export const api = {
-  // 1. Authentication
+  // 1. Authentication & Profile
   async register(userData) {
-    const res = await fetch(`${API_BASE_URL}/auth/register`, {
+    return request('/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userData),
     });
-    return res.json();
   },
 
   async login(credentials) {
-    const res = await fetch(`${API_BASE_URL}/auth/login`, {
+    return request('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials),
     });
-    return res.json();
   },
 
   async getProfile() {
-    const res = await fetch(`${API_BASE_URL}/auth/profile`, {
+    return request('/auth/profile', {
       headers: getAuthHeaders(),
     });
-    return res.json();
   },
 
   async updateProfile(profileData) {
-    const res = await fetch(`${API_BASE_URL}/auth/profile`, {
+    return request('/auth/profile', {
       method: 'PUT',
       headers: getAuthHeaders(),
       body: JSON.stringify(profileData),
     });
-    return res.json();
+  },
+
+  async getAllUsers() {
+    return request('/auth/users', {
+      headers: getAuthHeaders(),
+    });
   },
 
   // 2. Products
   async getProducts(params = {}) {
-    const queryString = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE_URL}/products${queryString ? `?${queryString}` : ''}`);
-    return res.json();
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const queryString = new URLSearchParams(cleanParams).toString();
+    const res = await request(`/products${queryString ? `?${queryString}` : ''}`);
+    if (res.success && Array.isArray(res.data)) {
+      res.data = res.data.map(normalizeProduct);
+    }
+    return res;
   },
 
   async getProductById(id) {
-    const res = await fetch(`${API_BASE_URL}/products/${id}`);
-    return res.json();
+    const res = await request(`/products/${encodeURIComponent(id)}`);
+    if (res.success && res.data) {
+      res.data = normalizeProduct(res.data);
+    }
+    return res;
   },
 
   async getCategoriesSummary() {
-    const res = await fetch(`${API_BASE_URL}/products/categories/summary`);
-    return res.json();
+    return request('/products/categories/summary');
+  },
+
+  async createProduct(productData) {
+    const res = await request('/products', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(productData),
+    });
+    if (res.success && res.data) {
+      res.data = normalizeProduct(res.data);
+    }
+    return res;
+  },
+
+  async updateProduct(id, productData) {
+    const res = await request(`/products/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(productData),
+    });
+    if (res.success && res.data) {
+      res.data = normalizeProduct(res.data);
+    }
+    return res;
+  },
+
+  async deleteProduct(id) {
+    return request(`/products/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+  },
+
+  async createProductReview(id, reviewData) {
+    const res = await request(`/products/${encodeURIComponent(id)}/reviews`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(reviewData),
+    });
+    if (res.success && res.data) {
+      res.data = normalizeProduct(res.data);
+    }
+    return res;
   },
 
   // 3. Orders
   async createOrder(orderData) {
-    const res = await fetch(`${API_BASE_URL}/orders`, {
+    return request('/orders', {
       method: 'POST',
       headers: getAuthHeaders(),
       body: JSON.stringify(orderData),
     });
-    return res.json();
   },
 
   async getMyOrders() {
-    const res = await fetch(`${API_BASE_URL}/orders/myorders`, {
+    return request('/orders/myorders', {
       headers: getAuthHeaders(),
     });
-    return res.json();
   },
 
   async getOrderById(id) {
-    const res = await fetch(`${API_BASE_URL}/orders/${id}`, {
+    return request(`/orders/${encodeURIComponent(id)}`, {
       headers: getAuthHeaders(),
     });
-    return res.json();
+  },
+
+  async getAllOrders() {
+    return request('/orders', {
+      headers: getAuthHeaders(),
+    });
+  },
+
+  async updateOrderStatus(id, statusData) {
+    return request(`/orders/${encodeURIComponent(id)}/status`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(statusData),
+    });
   },
 
   // 4. Contact Inquiries
   async submitContact(inquiryData) {
-    const res = await fetch(`${API_BASE_URL}/contact`, {
+    return request('/contact', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(inquiryData),
     });
-    return res.json();
+  },
+
+  async getAllInquiries() {
+    return request('/contact', {
+      headers: getAuthHeaders(),
+    });
+  },
+
+  async updateInquiryStatus(id, status) {
+    return request(`/contact/${encodeURIComponent(id)}/status`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ status }),
+    });
   },
 
   // 5. Admin Dashboard
   async getAdminStats() {
-    const res = await fetch(`${API_BASE_URL}/admin/dashboard`, {
+    return request('/admin/dashboard', {
       headers: getAuthHeaders(),
     });
-    return res.json();
   },
 
   // 6. Health check
   async checkHealth() {
     try {
-      const res = await fetch(`${API_BASE_URL}/health`);
-      return await res.json();
+      return await request('/health');
     } catch {
       return { success: false, database: 'Disconnected' };
     }

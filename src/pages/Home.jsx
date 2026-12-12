@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import Hero from '../components/Hero';
 import CategorySection from '../components/CategorySection';
 import ProductGrid from '../components/ProductGrid';
 import OfferBanner from '../components/OfferBanner';
 import Newsletter from '../components/Newsletter';
-import { PRODUCTS, TESTIMONIALS } from '../data/products';
+import { TESTIMONIALS } from '../data/products';
+import { api } from '../services/api';
 import { 
   Sparkles, 
   ShieldCheck, 
@@ -19,11 +20,35 @@ import {
 
 const Home = () => {
   const [activeTab, setActiveTab] = useState('featured');
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.getProducts({ limit: 30 });
+      if (res.success && Array.isArray(res.data)) {
+        setProducts(res.data);
+      } else {
+        setError(res.message || 'Unable to load products');
+      }
+    } catch {
+      setError('Unable to connect to the server. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
 
   // Filter products by tab
-  const tabProducts = PRODUCTS.filter((p) => {
+  const tabProducts = products.filter((p) => {
     if (activeTab === 'bestseller') return p.isBestSeller;
-    if (activeTab === 'new') return p.isNew;
+    if (activeTab === 'new') return p.isNew || p.isNewArrival;
     return p.isFeatured;
   }).slice(0, 8);
 
@@ -118,7 +143,20 @@ const Home = () => {
           </div>
 
           {/* Product Grid */}
-          <ProductGrid products={tabProducts} />
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>
+              Loading curated couture pieces...
+            </div>
+          ) : error ? (
+            <div style={{ textAlign: 'center', padding: '48px 0' }}>
+              <p style={{ color: 'var(--maroon-primary)', marginBottom: '16px' }}>{error}</p>
+              <button className="btn btn-outline btn-sm" onClick={loadProducts}>
+                Retry
+              </button>
+            </div>
+          ) : (
+            <ProductGrid products={tabProducts} />
+          )}
 
           <div style={{ textAlign: 'center', marginTop: '48px' }}>
             <Link to="/shop" className="btn btn-outline btn-lg">

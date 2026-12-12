@@ -1,15 +1,12 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { getJwtSecret } from '../middleware/authMiddleware.js';
 
 // Helper to generate JWT Token
 const generateToken = (id) => {
-  return jwt.sign(
-    { id },
-    process.env.JWT_SECRET || 'vastrika_super_secret_jwt_key_2025_luxury_ethnic_fashion',
-    {
-      expiresIn: process.env.JWT_EXPIRE || '30d',
-    }
-  );
+  return jwt.sign({ id }, getJwtSecret(), {
+    expiresIn: process.env.JWT_EXPIRE || '7d',
+  });
 };
 
 // @desc    Register a new user
@@ -19,50 +16,60 @@ export const registerUser = async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
 
-    if (!name || !email || !password) {
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !name.trim() ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide name, email, and password',
+        message: 'Please provide valid name, email, and password',
       });
     }
 
-    const userExists = await User.findOne({ email: email.toLowerCase() });
-    if (userExists) {
+    if (password.length < 6) {
       return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters long',
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const userExists = await User.findOne({ email: normalizedEmail });
+    if (userExists) {
+      return res.status(409).json({
         success: false,
         message: 'An account with this email already exists',
       });
     }
 
     const user = await User.create({
-      name,
-      email: email.toLowerCase(),
+      name: name.trim(),
+      email: normalizedEmail,
       password,
-      phone: phone || '',
+      phone: typeof phone === 'string' ? phone.trim() : '',
+      role: 'user',
     });
 
-    if (user) {
-      res.status(201).json({
-        success: true,
-        message: 'Account registered successfully',
-        data: {
-          _id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          phone: user.phone,
-          avatar: user.avatar,
-          token: generateToken(user._id),
-        },
-      });
-    } else {
-      res.status(400).json({
-        success: false,
-        message: 'Invalid user details provided',
-      });
-    }
+    return res.status(201).json({
+      success: true,
+      message: 'Account registered successfully',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone,
+        avatar: user.avatar,
+        addresses: user.addresses,
+        token: generateToken(user._id),
+      },
+    });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message || 'Server error during registration',
     });
@@ -76,17 +83,22 @@ export const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Please provide both email and password',
       });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
 
     if (user && (await user.matchPassword(password))) {
-      res.json({
+      return res.json({
         success: true,
         message: 'Login successful',
         data: {
@@ -100,14 +112,14 @@ export const loginUser = async (req, res) => {
           token: generateToken(user._id),
         },
       });
-    } else {
-      res.status(401).json({
-        success: false,
-        message: 'Invalid email address or password',
-      });
     }
+
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid email address or password',
+    });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message || 'Server error during login',
     });
@@ -121,27 +133,27 @@ export const getUserProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
 
-    if (user) {
-      res.json({
-        success: true,
-        data: {
-          _id: user._id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          phone: user.phone,
-          avatar: user.avatar,
-          addresses: user.addresses,
-        },
-      });
-    } else {
-      res.status(404).json({
+    if (!user) {
+      return res.status(404).json({
         success: false,
         message: 'User profile not found',
       });
     }
+
+    return res.json({
+      success: true,
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone,
+        avatar: user.avatar,
+        addresses: user.addresses,
+      },
+    });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });
@@ -162,21 +174,51 @@ export const updateUserProfile = async (req, res) => {
       });
     }
 
-    user.name = req.body.name || user.name;
-    user.phone = req.body.phone !== undefined ? req.body.phone : user.phone;
-    user.avatar = req.body.avatar || user.avatar;
+    if (typeof req.body.name === 'string' && req.body.name.trim()) {
+      user.name = req.body.name.trim();
+    }
+    if (typeof req.body.phone === 'string') {
+      user.phone = req.body.phone.trim();
+    }
+    if (typeof req.body.avatar === 'string') {
+      user.avatar = req.body.avatar.trim();
+    }
 
     if (req.body.password) {
+      if (typeof req.body.password !== 'string' || req.body.password.length < 6) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password must be at least 6 characters long',
+        });
+      }
       user.password = req.body.password;
     }
 
-    if (req.body.addresses) {
-      user.addresses = req.body.addresses;
+    if (Array.isArray(req.body.addresses)) {
+      const sanitizedAddresses = req.body.addresses.map((addr) => ({
+        fullName: String(addr.fullName || '').trim(),
+        phone: String(addr.phone || '').trim(),
+        street: String(addr.street || '').trim(),
+        city: String(addr.city || '').trim(),
+        state: String(addr.state || '').trim(),
+        pincode: String(addr.pincode || '').trim(),
+        isDefault: Boolean(addr.isDefault),
+      }));
+      const invalid = sanitizedAddresses.some(
+        (a) => !a.fullName || !a.phone || !a.street || !a.city || !a.state || !a.pincode
+      );
+      if (invalid) {
+        return res.status(400).json({
+          success: false,
+          message: 'All address fields (fullName, phone, street, city, state, pincode) are required',
+        });
+      }
+      user.addresses = sanitizedAddresses;
     }
 
     const updatedUser = await user.save();
 
-    res.json({
+    return res.json({
       success: true,
       message: 'Profile updated successfully',
       data: {
@@ -191,7 +233,7 @@ export const updateUserProfile = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(400).json({
       success: false,
       message: error.message,
     });
@@ -204,13 +246,13 @@ export const updateUserProfile = async (req, res) => {
 export const getAllUsers = async (req, res) => {
   try {
     const users = await User.find({}).select('-password').sort({ createdAt: -1 });
-    res.json({
+    return res.json({
       success: true,
       count: users.length,
       data: users,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });

@@ -46,6 +46,30 @@ export const AuthProvider = ({ children }) => {
     }
   }, [user]);
 
+  const logout = useCallback(() => {
+    setUser(null);
+    setToken(null);
+    localStorage.removeItem('vastrika_user');
+    localStorage.removeItem('vastrika_token');
+  }, []);
+
+  // Verify stored token on mount
+  useEffect(() => {
+    let active = true;
+    if (!token) return;
+    api.getProfile().then((res) => {
+      if (!active) return;
+      if (res.success && res.data) {
+        setUser(res.data);
+      } else if (res.status === 401) {
+        logout();
+      }
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token, logout]);
+
   const login = useCallback(async (email, password) => {
     setIsLoading(true);
     try {
@@ -55,9 +79,8 @@ export const AuthProvider = ({ children }) => {
         setToken(res.data.token);
         setIsAuthModalOpen(false);
         return { success: true, user: res.data };
-      } else {
-        return { success: false, message: res.message || 'Login failed' };
       }
+      return { success: false, message: res.message || 'Login failed' };
     } catch (err) {
       return { success: false, message: err.message || 'Network error connecting to backend' };
     } finally {
@@ -74,9 +97,8 @@ export const AuthProvider = ({ children }) => {
         setToken(res.data.token);
         setIsAuthModalOpen(false);
         return { success: true, user: res.data };
-      } else {
-        return { success: false, message: res.message || 'Registration failed' };
       }
+      return { success: false, message: res.message || 'Registration failed' };
     } catch (err) {
       return { success: false, message: err.message || 'Network error connecting to backend' };
     } finally {
@@ -84,11 +106,11 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-  const logout = useCallback(() => {
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem('vastrika_user');
-    localStorage.removeItem('vastrika_token');
+  const updateUser = useCallback((updatedData) => {
+    setUser(updatedData);
+    if (updatedData?.token) {
+      setToken(updatedData.token);
+    }
   }, []);
 
   const openLogin = useCallback(() => {
@@ -110,7 +132,7 @@ export const AuthProvider = ({ children }) => {
       value={{
         user,
         token,
-        isAuthenticated: !!user,
+        isAuthenticated: !!user && !!token,
         isAdmin: user?.role === 'admin',
         isLoading,
         isAuthModalOpen,
@@ -122,6 +144,7 @@ export const AuthProvider = ({ children }) => {
         login,
         register,
         logout,
+        updateUser,
       }}
     >
       {children}

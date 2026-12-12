@@ -15,7 +15,7 @@ const CartItem = ({ item, closeDrawer = null }) => {
     <div className="cart-item">
       <Link to={`/product/${product.id}`} onClick={handleLinkClick}>
         <img
-          src={product.images[0]}
+          src={product.images?.[0] || product.image}
           alt={product.name}
           className="cart-item-img"
         />
