@@ -45,6 +45,14 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    isBlocked: {
+      type: Boolean,
+      default: false,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
     addresses: [addressSchema],
   },
   {

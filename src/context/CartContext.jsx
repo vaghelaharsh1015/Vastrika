@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { PROMOS } from '../data/products';
 import { useAuth } from './AuthContext';
+import { api } from '../services/api';
 
 const CartContext = createContext();
 
@@ -149,20 +150,31 @@ export const CartProvider = ({ children }) => {
     return wishlist.some((item) => item.id === productId);
   };
 
-  // Promo operations
-  const applyPromo = (code) => {
-    const found = PROMOS.find((p) => p.code.toUpperCase() === code.trim().toUpperCase());
-    if (!found) {
-      addToast('Invalid coupon code', 'error');
-      return { success: false, message: 'Invalid coupon code' };
+  // Promo operations (validates against backend Coupon collection)
+  const applyPromo = async (code) => {
+    try {
+      const res = await api.validateCoupon(code, cartSubtotal);
+      if (res.success && res.data) {
+        setAppliedPromo(res.data);
+        addToast(`Coupon "${res.data.code}" applied!`, 'success');
+        return { success: true, message: res.data.description || 'Coupon applied' };
+      }
+      addToast(res.message || 'Invalid coupon code', 'error');
+      return { success: false, message: res.message || 'Invalid coupon code' };
+    } catch {
+      const found = PROMOS.find((p) => p.code.toUpperCase() === code.trim().toUpperCase());
+      if (!found) {
+        addToast('Invalid coupon code', 'error');
+        return { success: false, message: 'Invalid coupon code' };
+      }
+      if (cartSubtotal < found.minOrder) {
+        addToast(`Min. order of ₹${found.minOrder.toLocaleString()} required for this coupon`, 'error');
+        return { success: false, message: `Minimum order value ₹${found.minOrder} required` };
+      }
+      setAppliedPromo(found);
+      addToast(`Coupon "${found.code}" applied! ${found.discountPercent}% OFF`, 'success');
+      return { success: true, message: `Applied ${found.discountPercent}% discount` };
     }
-    if (cartSubtotal < found.minOrder) {
-      addToast(`Min. order of ₹${found.minOrder.toLocaleString()} required for this coupon`, 'error');
-      return { success: false, message: `Minimum order value ₹${found.minOrder} required` };
-    }
-    setAppliedPromo(found);
-    addToast(`Coupon "${found.code}" applied! ${found.discountPercent}% OFF`, 'success');
-    return { success: true, message: `Applied ${found.discountPercent}% discount` };
   };
 
   const removePromo = () => {
@@ -179,7 +191,11 @@ export const CartProvider = ({ children }) => {
   );
 
   const promoDiscount = appliedPromo
-    ? Math.round((cartSubtotal * appliedPromo.discountPercent) / 100)
+    ? appliedPromo.discountAmount !== undefined
+      ? appliedPromo.discountAmount
+      : appliedPromo.discountType === 'fixed'
+      ? Math.min(cartSubtotal, appliedPromo.discountValue || 0)
+      : Math.round((cartSubtotal * (appliedPromo.discountPercent || appliedPromo.discountValue || 0)) / 100)
     : 0;
 
   // Free shipping on orders >= ₹1,999

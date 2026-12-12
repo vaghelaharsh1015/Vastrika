@@ -2,11 +2,15 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { getJwtSecret } from '../middleware/authMiddleware.js';
 
-// Helper to generate JWT Token
-const generateToken = (id) => {
-  return jwt.sign({ id }, getJwtSecret(), {
-    expiresIn: process.env.JWT_EXPIRE || '7d',
-  });
+// Helper to generate JWT Token with tokenVersion for session revocation
+const generateToken = (user) => {
+  return jwt.sign(
+    { id: user._id, tv: user.tokenVersion ?? 0 },
+    getJwtSecret(),
+    {
+      expiresIn: process.env.JWT_EXPIRE || '7d',
+    }
+  );
 };
 
 // @desc    Register a new user
@@ -65,7 +69,7 @@ export const registerUser = async (req, res) => {
         phone: user.phone,
         avatar: user.avatar,
         addresses: user.addresses,
-        token: generateToken(user._id),
+        token: generateToken(user),
       },
     });
   } catch (error) {
@@ -98,6 +102,12 @@ export const loginUser = async (req, res) => {
     const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
 
     if (user && (await user.matchPassword(password))) {
+      if (user.isBlocked) {
+        return res.status(403).json({
+          success: false,
+          message: 'Your account has been suspended by an administrator.',
+        });
+      }
       return res.json({
         success: true,
         message: 'Login successful',
@@ -109,7 +119,7 @@ export const loginUser = async (req, res) => {
           phone: user.phone,
           avatar: user.avatar,
           addresses: user.addresses,
-          token: generateToken(user._id),
+          token: generateToken(user),
         },
       });
     }
@@ -192,6 +202,7 @@ export const updateUserProfile = async (req, res) => {
         });
       }
       user.password = req.body.password;
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
     }
 
     if (Array.isArray(req.body.addresses)) {
@@ -229,7 +240,7 @@ export const updateUserProfile = async (req, res) => {
         phone: updatedUser.phone,
         avatar: updatedUser.avatar,
         addresses: updatedUser.addresses,
-        token: generateToken(updatedUser._id),
+        token: generateToken(updatedUser),
       },
     });
   } catch (error) {

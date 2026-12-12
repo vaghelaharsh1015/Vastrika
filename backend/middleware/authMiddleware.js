@@ -36,6 +36,20 @@ export const protect = async (req, res, next) => {
         });
       }
 
+      if (req.user.isBlocked) {
+        return res.status(403).json({
+          success: false,
+          message: 'Your account has been suspended. Please contact support.',
+        });
+      }
+
+      if ((decoded.tv ?? 0) !== (req.user.tokenVersion ?? 0)) {
+        return res.status(401).json({
+          success: false,
+          message: 'Session expired or revoked. Please sign in again.',
+        });
+      }
+
       return next();
     } catch (error) {
       if (error.message.includes('JWT_SECRET')) {
@@ -69,7 +83,12 @@ export const optionalProtect = async (req, res, next) => {
       const token = req.headers.authorization.split(' ')[1];
       if (token) {
         const decoded = jwt.verify(token, getJwtSecret());
-        req.user = await User.findById(decoded.id).select('-password');
+        const found = await User.findById(decoded.id).select('-password');
+        if (found && !found.isBlocked && (decoded.tv ?? 0) === (found.tokenVersion ?? 0)) {
+          req.user = found;
+        } else {
+          req.user = null;
+        }
       }
     } catch {
       req.user = null;

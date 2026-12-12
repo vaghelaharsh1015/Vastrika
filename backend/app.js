@@ -1,9 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import mongoSanitize from 'express-mongo-sanitize';
-import morgan from 'morgan';
 import mongoose from 'mongoose';
 import { connectDB, lastDbError } from './config/db.js';
 
@@ -13,6 +12,8 @@ import productRoutes from './routes/productRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import contactRoutes from './routes/contactRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import categoryRoutes from './routes/categoryRoutes.js';
+import couponRoutes from './routes/couponRoutes.js';
 
 // Middleware imports
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
@@ -65,9 +66,15 @@ export const createApp = () => {
     })
   );
 
-  // Logging middleware in development
+  // Lightweight request logging in development
   if (process.env.NODE_ENV === 'development') {
-    app.use(morgan('dev'));
+    app.use((req, res, next) => {
+      const start = Date.now();
+      res.on('finish', () => {
+        console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - start}ms`);
+      });
+      next();
+    });
   }
 
   // General API rate limiter
@@ -158,6 +165,8 @@ export const createApp = () => {
     return next();
   }, contactRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/categories', categoryRoutes);
+  app.use('/api/coupons', couponRoutes);
 
   // Root route
   app.get('/', (req, res) => {

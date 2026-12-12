@@ -39,11 +39,17 @@ export const normalizeProduct = (p) => {
 
 const request = async (endpoint, options = {}) => {
   const res = await fetch(`${API_BASE_URL}${endpoint}`, options);
+  const rawText = await res.text();
   let data = null;
   try {
-    data = await res.json();
+    data = rawText ? JSON.parse(rawText) : {};
   } catch {
-    data = { success: false, message: res.statusText || 'Unexpected server response' };
+    data = {
+      success: false,
+      message: res.statusText
+        ? `Server error (${res.status} ${res.statusText})`
+        : `Unexpected server response (HTTP ${res.status})`,
+    };
   }
   if (!res.ok && data && data.success === undefined) {
     data.success = false;
@@ -83,8 +89,33 @@ export const api = {
     });
   },
 
-  async getAllUsers() {
-    return request('/auth/users', {
+  async getAllUsers(params = {}) {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const qs = new URLSearchParams(cleanParams).toString();
+    return request(`/admin/users${qs ? `?${qs}` : ''}`, {
+      headers: getAuthHeaders(),
+    });
+  },
+
+  async getAdminUserDetails(id) {
+    return request(`/admin/users/${encodeURIComponent(id)}`, {
+      headers: getAuthHeaders(),
+    });
+  },
+
+  async updateAdminUser(id, data) {
+    return request(`/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+  },
+
+  async deleteAdminUser(id) {
+    return request(`/admin/users/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
       headers: getAuthHeaders(),
     });
   },
@@ -145,6 +176,14 @@ export const api = {
     });
   },
 
+  async updateProductStock(id, stockQuantity) {
+    return request(`/products/${encodeURIComponent(id)}/stock`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ stockQuantity }),
+    });
+  },
+
   async createProductReview(id, reviewData) {
     const res = await request(`/products/${encodeURIComponent(id)}/reviews`, {
       method: 'POST',
@@ -178,8 +217,12 @@ export const api = {
     });
   },
 
-  async getAllOrders() {
-    return request('/orders', {
+  async getAllOrders(params = {}) {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const qs = new URLSearchParams(cleanParams).toString();
+    return request(`/orders${qs ? `?${qs}` : ''}`, {
       headers: getAuthHeaders(),
     });
   },
@@ -215,7 +258,77 @@ export const api = {
     });
   },
 
-  // 5. Admin Dashboard
+  // 5. Categories & Coupons
+  async getCategories(params = {}) {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const qs = new URLSearchParams(cleanParams).toString();
+    return request(`/categories${qs ? `?${qs}` : ''}`);
+  },
+
+  async createCategory(data) {
+    return request('/categories', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+  },
+
+  async updateCategory(id, data) {
+    return request(`/categories/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+  },
+
+  async deleteCategory(id, reassignTo = '') {
+    const qs = reassignTo ? `?reassignTo=${encodeURIComponent(reassignTo)}` : '';
+    return request(`/categories/${encodeURIComponent(id)}${qs}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+  },
+
+  async getCoupons() {
+    return request('/coupons', {
+      headers: getAuthHeaders(),
+    });
+  },
+
+  async createCoupon(data) {
+    return request('/coupons', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+  },
+
+  async updateCoupon(id, data) {
+    return request(`/coupons/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
+  },
+
+  async deleteCoupon(id) {
+    return request(`/coupons/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+  },
+
+  async validateCoupon(code, orderAmount) {
+    return request('/coupons/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, orderAmount }),
+    });
+  },
+
+  // 6. Admin Dashboard
   async getAdminStats() {
     return request('/admin/dashboard', {
       headers: getAuthHeaders(),

@@ -19,6 +19,7 @@ const ALLOWED_PRODUCT_FIELDS = [
   'care',
   'dispatchTime',
   'inStock',
+  'isActive',
   'stockQuantity',
   'isFeatured',
   'isNewArrival',
@@ -107,8 +108,17 @@ export const getProducts = async (req, res) => {
     if (req.query.isBestSeller === 'true') query.isBestSeller = true;
     if (req.query.isTrending === 'true') query.isTrending = true;
 
-    // 6. In stock filter
+    // 6. In stock & active filters
     if (req.query.inStock === 'true') query.inStock = true;
+    if (req.query.includeInactive !== 'true') {
+      query.isActive = { $ne: false };
+    }
+    if (req.query.stockStatus === 'low') {
+      query.stockQuantity = { $gt: 0, $lte: 5 };
+    } else if (req.query.stockStatus === 'out') {
+      andConditions.push({ $or: [{ stockQuantity: { $lte: 0 } }, { inStock: false }] });
+      query.$and = andConditions;
+    }
 
     // 7. Sorting
     let sortOption = { createdAt: -1 };
@@ -267,6 +277,12 @@ export const updateProduct = async (req, res) => {
     }
 
     const updates = pickProductFields(req.body);
+    if (updates.price !== undefined && Number(updates.price) < 0) {
+      return res.status(400).json({ success: false, message: 'Price cannot be negative' });
+    }
+    if (updates.stockQuantity !== undefined && Number(updates.stockQuantity) < 0) {
+      return res.status(400).json({ success: false, message: 'Stock quantity cannot be negative' });
+    }
     Object.assign(product, updates);
     if (product.stockQuantity !== undefined) {
       product.inStock = product.stockQuantity > 0;
@@ -308,6 +324,44 @@ export const deleteProduct = async (req, res) => {
     });
   } catch (error) {
     return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @desc    Update product stock quantity (Admin)
+// @route   PATCH /api/products/:id/stock
+// @access  Private/Admin
+export const updateProductStock = async (req, res) => {
+  try {
+    const qty = Number(req.body.stockQuantity);
+    if (Number.isNaN(qty) || qty < 0 || !Number.isInteger(qty)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Stock quantity must be a non-negative integer',
+      });
+    }
+
+    const product = await findProductByIdentifier(req.params.id);
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: 'Product not found',
+      });
+    }
+
+    product.stockQuantity = qty;
+    product.inStock = qty > 0;
+    const updated = await product.save();
+
+    return res.json({
+      success: true,
+      message: 'Stock updated successfully',
+      data: updated,
+    });
+  } catch (error) {
+    return res.status(400).json({
       success: false,
       message: error.message,
     });

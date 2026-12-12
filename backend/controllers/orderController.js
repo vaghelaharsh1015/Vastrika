@@ -1,10 +1,8 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
+import Coupon from '../models/Coupon.js';
 
-const PROMO_CODES = {
-  VASTRIKA20: { discountPercent: 20, minOrder: 3000 },
-  ROYAL10: { discountPercent: 10, minOrder: 1500 },
-};
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const VALID_PAYMENT_METHODS = ['COD', 'UPI', 'CARD', 'NET_BANKING', 'RAZORPAY'];
 const VALID_ORDER_STATUSES = [
@@ -36,7 +34,7 @@ const rollbackStock = async (decremented) => {
   }
 };
 
-// @desc    Create new order (server-side price, promo, and stock validation)
+// @desc    Create new order (server-side price, coupon, and stock validation)
 // @route   POST /api/orders
 // @access  Public (Guest checkout supported) or Private
 export const createOrder = async (req, res) => {
@@ -81,7 +79,6 @@ export const createOrder = async (req, res) => {
       });
     }
 
-    // Validate items against MongoDB products & reserve stock atomically
     const verifiedItems = [];
     let calculatedItemsPrice = 0;
 
@@ -96,11 +93,11 @@ export const createOrder = async (req, res) => {
       }
 
       const dbProduct = await resolveProduct(item);
-      if (!dbProduct) {
+      if (!dbProduct || dbProduct.isActive === false) {
         await rollbackStock(decrementedStock);
         return res.status(404).json({
           success: false,
-          message: `Product "${item.name || item.customId || 'Unknown'}" was not found in catalog`,
+          message: `Product "${item.name || item.customId || 'Unknown'}" is unavailable`,
         });
       }
 
@@ -143,31 +140,46 @@ export const createOrder = async (req, res) => {
       });
     }
 
-    // Server-side promo & shipping calculation
+    // Server-side coupon validation against Coupon collection
     let calculatedDiscount = 0;
+    let appliedCouponId = null;
     const normalizedPromo = String(promoCode || '').trim().toUpperCase();
     if (normalizedPromo) {
-      const promo = PROMO_CODES[normalizedPromo];
-      if (!promo) {
+      const coupon = await Coupon.findOne({ code: normalizedPromo });
+      if (!coupon || !coupon.isActive) {
+        await rollbackStock(decrementedStock);
+        return res.status(400).json({ success: false, message: 'Invalid or inactive promo code' });
+      }
+      if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
+        await rollbackStock(decrementedStock);
+        return res.status(400).json({ success: false, message: 'Promo code has expired' });
+      }
+      if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit) {
+        await rollbackStock(decrementedStock);
+        return res.status(400).json({ success: false, message: 'Promo code usage limit reached' });
+      }
+      if (calculatedItemsPrice < coupon.minOrderAmount) {
         await rollbackStock(decrementedStock);
         return res.status(400).json({
           success: false,
-          message: 'Invalid promo code',
+          message: `Promo code ${normalizedPromo} requires a minimum order of ₹${coupon.minOrderAmount}`,
         });
       }
-      if (calculatedItemsPrice < promo.minOrder) {
-        await rollbackStock(decrementedStock);
-        return res.status(400).json({
-          success: false,
-          message: `Promo code ${normalizedPromo} requires a minimum order of ₹${promo.minOrder}`,
-        });
+
+      calculatedDiscount =
+        coupon.discountType === 'fixed'
+          ? Math.min(calculatedItemsPrice, coupon.discountValue)
+          : Math.round((calculatedItemsPrice * coupon.discountValue) / 100);
+
+      if (coupon.maxDiscount && calculatedDiscount > coupon.maxDiscount) {
+        calculatedDiscount = coupon.maxDiscount;
       }
-      calculatedDiscount = Math.round((calculatedItemsPrice * promo.discountPercent) / 100);
+      appliedCouponId = coupon._id;
     }
 
     const calculatedShipping =
       calculatedItemsPrice >= 1999 || calculatedItemsPrice === 0 ? 0 : 199;
-    const calculatedTax = 0; // Prices are inclusive of GST
+    const calculatedTax = 0;
     const calculatedTotal = Math.max(
       0,
       calculatedItemsPrice - calculatedDiscount + calculatedShipping + calculatedTax
@@ -212,6 +224,10 @@ export const createOrder = async (req, res) => {
     });
 
     const createdOrder = await order.save();
+
+    if (appliedCouponId) {
+      await Coupon.findByIdAndUpdate(appliedCouponId, { $inc: { usedCount: 1 } }).catch(() => {});
+    }
 
     return res.status(201).json({
       success: true,
@@ -283,19 +299,66 @@ export const getOrderById = async (req, res) => {
   }
 };
 
-// @desc    Get all orders (Admin)
+// @desc    Get all orders with search, status, date filter & pagination (Admin)
 // @route   GET /api/orders
 // @access  Private/Admin
 export const getAllOrders = async (req, res) => {
   try {
-    const orders = await Order.find({})
+    const pageSize = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+    const page = Math.max(1, Number(req.query.page) || 1);
+
+    const query = {};
+    if (req.query.status && VALID_ORDER_STATUSES.includes(req.query.status)) {
+      query.orderStatus = req.query.status;
+    }
+
+    if (req.query.startDate || req.query.endDate) {
+      query.createdAt = {};
+      if (req.query.startDate) {
+        const s = new Date(req.query.startDate);
+        if (!Number.isNaN(s.getTime())) query.createdAt.$gte = s;
+      }
+      if (req.query.endDate) {
+        const e = new Date(req.query.endDate);
+        if (!Number.isNaN(e.getTime())) {
+          e.setHours(23, 59, 59, 999);
+          query.createdAt.$lte = e;
+        }
+      }
+      if (Object.keys(query.createdAt).length === 0) delete query.createdAt;
+    }
+
+    if (typeof req.query.keyword === 'string' && req.query.keyword.trim()) {
+      const kw = req.query.keyword.trim();
+      const safe = escapeRegex(kw);
+      const orConditions = [
+        { 'guestInfo.fullName': { $regex: safe, $options: 'i' } },
+        { 'guestInfo.email': { $regex: safe, $options: 'i' } },
+        { 'shippingAddress.fullName': { $regex: safe, $options: 'i' } },
+        { 'shippingAddress.phone': { $regex: safe, $options: 'i' } },
+      ];
+      if (kw.match(/^[0-9a-fA-F]{24}$/)) {
+        orConditions.push({ _id: kw });
+      }
+      query.$or = orConditions;
+    }
+
+    const total = await Order.countDocuments(query);
+    const orders = await Order.find(query)
       .populate('user', 'name email phone')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(pageSize)
+      .skip(pageSize * (page - 1));
 
     return res.json({
       success: true,
       count: orders.length,
       data: orders,
+      pagination: {
+        page,
+        pages: Math.max(1, Math.ceil(total / pageSize)),
+        total,
+      },
     });
   } catch (error) {
     return res.status(500).json({
@@ -310,7 +373,7 @@ export const getAllOrders = async (req, res) => {
 // @access  Private/Admin
 export const updateOrderStatus = async (req, res) => {
   try {
-    const { orderStatus, isPaid } = req.body;
+    const { orderStatus, isPaid, paymentResult } = req.body;
     const order = await Order.findById(req.params.id);
 
     if (!order) {
@@ -333,19 +396,35 @@ export const updateOrderStatus = async (req, res) => {
         if (order.paymentMethod === 'COD') {
           order.isPaid = true;
           if (!order.paidAt) order.paidAt = Date.now();
+          order.paymentResult = {
+            ...(order.paymentResult || {}),
+            status: 'Paid (COD)',
+            update_time: new Date().toISOString(),
+          };
         }
       }
     }
 
     if (typeof isPaid === 'boolean') {
-      order.isPaid = isPaid;
-      if (isPaid && !order.paidAt) {
-        order.paidAt = Date.now();
+      if (isPaid && order.paymentMethod !== 'COD') {
+        // Never mark an online payment as paid without verified payment gateway confirmation
+        const verifiedTxId = paymentResult?.id || order.paymentResult?.id;
+        if (!verifiedTxId) {
+          return res.status(400).json({
+            success: false,
+            message: 'Online payments cannot be marked as paid without verified payment gateway confirmation',
+          });
+        }
         order.paymentResult = {
           ...(order.paymentResult || {}),
+          id: verifiedTxId,
           status: 'Verified',
           update_time: new Date().toISOString(),
         };
+      }
+      order.isPaid = isPaid;
+      if (isPaid && !order.paidAt) {
+        order.paidAt = Date.now();
       } else if (!isPaid) {
         order.paidAt = null;
       }

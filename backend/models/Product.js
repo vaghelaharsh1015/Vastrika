@@ -98,6 +98,10 @@ const productSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
     stockQuantity: {
       type: Number,
       default: 50,
